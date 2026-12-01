@@ -1,3 +1,17 @@
+diff --git a/src/app/_layout.tsx b/src/app/_layout.tsx
+new file mode 100644
+index 0000000..e4e8007
+--- /dev/null
++++ b/src/app/_layout.tsx
+@@ -0,0 +1,8 @@
++// Só na versão web do portfólio. Sem layout raiz, o Expo Router envolve o app inteiro num
++// SafeAreaView (é o que acontece no iOS). O app foi feito para Android com edge-to-edge: ele
++// desenha por baixo da barra de status e cada tela cuida da própria zona segura.
++import { Slot } from 'expo-router';
++
++export default function RootLayout() {
++  return <Slot />;
++}
 diff --git a/src/app/screens/mapa.tsx b/src/app/screens/mapa.tsx
 index ee6338d..03ab077 100644
 --- a/src/app/screens/mapa.tsx
