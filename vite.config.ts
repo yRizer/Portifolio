@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// base relativo: funciona no GitHub Pages (/Portifolio/) e em domínio próprio sem mudar nada
-export default defineConfig({
+// build: base relativo, funciona no GitHub Pages (/Portifolio/).
+// dev: servido em /Portifolio/ para o app PinhalTour (public/pinhaltour, gerado com npm run build:app)
+// achar os próprios arquivos no mesmo caminho que terá no GitHub Pages.
+export default defineConfig(({ command }) => ({
   plugins: [react()],
-  base: './',
-})
+  base: command === 'serve' ? '/Portifolio/' : './',
+}))

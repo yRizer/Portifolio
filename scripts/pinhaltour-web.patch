@@ -1,0 +1,55 @@
+diff --git a/src/app/screens/mapa.tsx b/src/app/screens/mapa.tsx
+index 620d008..1b9dea6 100644
+--- a/src/app/screens/mapa.tsx
++++ b/src/app/screens/mapa.tsx
+@@ -9,7 +9,6 @@ import React, { useCallback, useEffect } from 'react';
+ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+ import { GestureHandlerRootView } from 'react-native-gesture-handler';
+ import Animated, {
+-  interpolateColor,
+   useAnimatedStyle,
+   useSharedValue,
+   withTiming,
+@@ -66,17 +65,12 @@ export default function MapaScreen() {
+   );
+ 
+   function categoryItem({ item }: { item: { id: string; name: string; icon: keyof typeof Ionicons.glyphMap } }) {
+-    const AnimatedIcon = Animated.createAnimatedComponent(Ionicons);
+-
+     var backGroundColor = useSharedValue(selectedCategories.includes(item.id) ? rootColors.vinho : rootColors.branco);
+     var color = useSharedValue(selectedCategories.includes(item.id) ? rootColors.branco : rootColors.marrom);
+ 
+-    var iconColor = useSharedValue(0)
+-    
+     useEffect(() => {
+       backGroundColor.value = withTiming(selectedCategories.includes(item.id) ? rootColors.vinho : rootColors.branco, { duration: 100 });
+       color.value = withTiming(selectedCategories.includes(item.id) ? rootColors.branco : rootColors.marrom, { duration: 100 });
+-      iconColor.value = withTiming(selectedCategories.includes(item.id) ? 1 : 0, { duration: 100 });
+     }, [selectedCategories]);
+ 
+     var animatedBackground = useAnimatedStyle(() => {
+@@ -91,21 +85,14 @@ export default function MapaScreen() {
+       };
+     });
+ 
+-    var animatedIconColor = useAnimatedStyle(() => {
+-      return {
+-        color: interpolateColor(
+-          iconColor.value,
+-          [0, 1],
+-          [rootColors.marrom, rootColors.branco]
+-        ),
+-      };
+-    });
+ 
+     return (
+       <Pressable key={item.id} onPress={function () { handleCategoryPress(item.id) }}>
+         <Animated.View style={[styles.categoryItem, animatedBackground]}>
+           <Animated.Text style={[rootTexts.auxiliary, animatedText]}>{item.name}</Animated.Text>
+-          <AnimatedIcon name={item.icon} size={24} style={animatedIconColor} />
++          {/* Ionicons animado quebra na web (setNativeProps não existe no react-native-web) */}
++          <Ionicons name={item.icon} size={24}
++            color={selectedCategories.includes(item.id) ? rootColors.branco : rootColors.marrom} />
+         </Animated.View>
+       </Pressable>
+     );
