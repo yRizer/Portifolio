@@ -40,6 +40,13 @@ npm ci --no-audit --no-fund --loglevel=error
 # na web o @rnmapbox/maps desenha o mapa com o mapbox-gl (versão pedida pelo @rnmapbox/maps 10)
 npm install --no-save --no-audit --no-fund --loglevel=error mapbox-gl@2.15.0
 
+# Zonas seguras emuladas: na web o react-native-safe-area-context lê env(safe-area-inset-*), que no
+# computador é sempre 0. Fazemos ele aceitar também as variáveis CSS --safe-area-* que o portfólio
+# define quando o app roda dentro do celular (no celular de verdade continua valendo o env()).
+SAFE_FILES=$(grep -rl 'safe-area-inset-${side}' node_modules/react-native-safe-area-context/{src,lib} || true)
+[ -n "$SAFE_FILES" ] || { echo "react-native-safe-area-context mudou: revise o ajuste de zonas seguras" >&2; exit 1; }
+sed -i 's/`${getSupportedEnv()}(safe-area-inset-${side})`/`max(${getSupportedEnv()}(safe-area-inset-${side}), var(--safe-area-${side}, 0px))`/' $SAFE_FILES
+
 echo "› Exportando para web"
 CI=1 npx expo export --platform web --output-dir "$TMP/web"
 
