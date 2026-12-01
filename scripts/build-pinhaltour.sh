@@ -5,11 +5,12 @@
 #
 # Uso: npm run build:app
 # Variáveis opcionais:
-#   PINHALTOUR_REF   commit/branch do yRizer/PinhalTour (fixo para o build ser reproduzível)
+#   PINHALTOUR_REF   commit/branch do yRizer/PinhalTour (fixo para o build ser reproduzível;
+#                    trocar de commit pode exigir atualizar scripts/pinhaltour-web.patch)
 #   APP_BASE_URL     caminho onde o app fica publicado (padrão: /Portifolio/pinhaltour)
 set -euo pipefail
 
-REF="${PINHALTOUR_REF:-80b227183794e5ab0d5b1942c704230d3d523af2}"
+REF="${PINHALTOUR_REF:-34391b8ce35789527cc98b1a5fc2d45cdec99fa1}"  # branch MapaIntegrado (mapa com Mapbox)
 BASE_URL="${APP_BASE_URL:-/Portifolio/pinhaltour}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/public/pinhaltour"
@@ -22,7 +23,8 @@ git -C "$TMP/app" fetch -q --depth 1 https://github.com/yRizer/PinhalTour.git "$
 git -C "$TMP/app" checkout -q FETCH_HEAD
 
 cd "$TMP/app"
-# Ajustes só para a versão web (ex.: ícone animado da tela Mapa que quebra no react-native-web)
+# Ajustes só para a versão web da tela Mapa: ícone animado que quebra no react-native-web,
+# localização do usuário (só existe no nativo) e clique nos marcadores do mapa
 git apply "$ROOT/scripts/pinhaltour-web.patch"
 
 # O app é servido num subcaminho do GitHub Pages
@@ -35,6 +37,8 @@ node -e '
 
 echo "› Instalando dependências"
 npm ci --no-audit --no-fund --loglevel=error
+# na web o @rnmapbox/maps desenha o mapa com o mapbox-gl (versão pedida pelo @rnmapbox/maps 10)
+npm install --no-save --no-audit --no-fund --loglevel=error mapbox-gl@2.15.0
 
 echo "› Exportando para web"
 CI=1 npx expo export --platform web --output-dir "$TMP/web"
