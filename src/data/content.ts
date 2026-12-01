@@ -95,6 +95,8 @@ export const projects: Project[] = [
 
 export const pinhalTour = {
   repo: 'https://github.com/yRizer/PinhalTour',
+  // versão web do app (gerada por npm run build:app), servida junto com o site
+  app: `${import.meta.env.BASE_URL}pinhaltour/`,
   screens: [
     { src: img('pinhaltour/inicio.webp'), caption: 'Tela inicial com rotas, categorias e eventos' },
     { src: img('pinhaltour/eventos.webp'), caption: 'Calendário de eventos da cidade' },
