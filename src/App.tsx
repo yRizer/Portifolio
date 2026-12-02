@@ -6,6 +6,7 @@ import { Projects } from './components/Projects'
 import { PhoneShowcase } from './components/PhoneShowcase'
 import { Timeline } from './components/Timeline'
 import { Contact } from './components/Contact'
+import { WaveField } from './components/WaveField'
 import { profile } from './data/content'
 import { useScrollEffects } from './hooks/useScrollEffects'
 
@@ -15,6 +16,7 @@ export default function App() {
   useScrollEffects()
   return (
     <>
+      <WaveField />
       <a className="skip" href="#sobre">Pular para o conteúdo</a>
       <Nav />
       <main>
