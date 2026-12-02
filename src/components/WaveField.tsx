@@ -78,8 +78,8 @@ export type FumacaConfig = {
  * (ex.: `fumaca.claro.luz = 0.9`); valem a partir do próximo quadro. `fumaca.reset()` volta ao padrão.
  */
 const DEFAULTS = {
-  escuro: { fundo: 0.08, luz: 0.3 }, // opacidade da fumaça longe da luz e o quanto a luz a acende
-  claro: { fundo: 0.08, luz: 0.7 },
+  escuro: { fundo: 0.02, luz: 0.3 }, // opacidade da fumaça longe da luz e o quanto a luz a acende
+  claro: { fundo: 0.1, luz: 0.7 },
   raio: 175, // raio da área iluminada pelo cursor (px): 350px de diâmetro
   cauda: 50, // até onde a luz fraca vai além do raio (px)
   apresentacao: 0.85, // força da luz que cresce na apresentação inicial (0 desliga)
@@ -87,9 +87,9 @@ const DEFAULTS = {
   densidadeMin: 0.42, // abaixo disso o ruído vira ar limpo
   densidadeMax: 0.85, // acima disso a fumaça é densa; aproximar os dois dá mais contraste/detalhe
   escala: 240, // tamanho das nuvens (px por unidade de ruído)
-  vento: 1, // velocidade do vento
+  vento: 1.5, // velocidade do vento
   mexida: 0.35, // quanto o movimento do mouse empurra a fumaça
-  desfoque: 12, // desfoque do canvas (px)
+  desfoque: 4, // desfoque do canvas (px)
 }
 
 function makeConfig(): FumacaConfig {
