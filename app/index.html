@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>PinhalTour · App de turismo de Espírito Santo do Pinhal</title>
+    <meta name="description" content="Versão web do app PinhalTour, feito em React Native com Expo, rodando direto no navegador." />
+    <meta name="theme-color" content="#F5EFE0" media="(max-width: 820px)" />
+    <meta name="theme-color" content="#000000" />
+    <!-- adicionado à tela inicial, abre sem as barras do navegador -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="PinhalTour" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+    <script>
+      try { var t = localStorage.getItem('tema'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+  </head>
+  <body class="app-body">
+    <div id="root"></div>
+    <script type="module" src="/src/app-page.tsx"></script>
+  </body>
+</html>
