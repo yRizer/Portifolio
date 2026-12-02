@@ -11,7 +11,7 @@
 #   APP_BASE_URL     caminho onde o app fica publicado (padrão: /Portifolio/pinhaltour)
 set -euo pipefail
 
-REF="${PINHALTOUR_REF:-74603c2b848fa50150d84d1e59be69376382afbd}"  # MapaIntegrado + correções para web (PR correcoes-web)
+REF="${PINHALTOUR_REF:-4c1132fba39026286229f33464d1707dac2fc25d}"  # MapaIntegrado + PinhalTour#6 e #7 (correções para web)
 BASE_URL="${APP_BASE_URL:-/Portifolio/pinhaltour}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/public/pinhaltour"
