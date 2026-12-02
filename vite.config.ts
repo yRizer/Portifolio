@@ -7,4 +7,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig(({ command }) => ({
   plugins: [react()],
   base: command === 'serve' ? '/Portifolio/' : './',
+  build: {
+    rollupOptions: {
+      // página principal + página do app PinhalTour (app/)
+      input: { main: 'index.html', app: 'app/index.html' },
+    },
+  },
 }))

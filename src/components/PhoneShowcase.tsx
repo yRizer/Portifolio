@@ -1,39 +1,12 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { pinhalTour } from '../data/content'
+import { APP_WIDTH, StatusBar, appCss, injectAppCss, isDesktop } from '../lib/appFrame'
 
 const layers = Array.from({ length: 11 }, (_, i) => i + 1)
 
-/** Largura (em px CSS) em que o app é renderizado antes de ser reduzido para caber na tela do celular. */
-const APP_WIDTH = 390
-
-/**
- * Zonas seguras emuladas (em px do app), como num Android edge-to-edge com a barra de navegação
- * escondida, que é como o app foi feito: o build web do app lê --safe-area-* além do
- * env(safe-area-inset-*), que no computador é sempre 0.
- * Os controles do Mapbox sobem para cima da tab bar, como o app nativo faz com bússola e escala.
- */
-const APP_CSS = `
-:root { --safe-area-top: 36px; }
-.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right { bottom: 120px !important; }
-.mapboxgl-map { z-index: 0; } /* logo do Mapbox fica por baixo da ficha do lugar */
-`
-
-function injectSafeAreas(frame: HTMLIFrameElement) {
-  try {
-    const doc = frame.contentDocument
-    if (!doc || doc.getElementById('portfolio-safe-areas')) return
-    const style = doc.createElement('style')
-    style.id = 'portfolio-safe-areas'
-    style.textContent = APP_CSS
-    doc.head.appendChild(style)
-  } catch {
-    // outra origem: segue sem as zonas seguras
-  }
-}
-
 /** O app real só roda dentro do celular em telas grandes com mouse; no celular de verdade ficam as imagens. */
 const canRunApp = () =>
-  matchMedia('(min-width: 821px) and (pointer: fine)').matches &&
+  isDesktop() &&
   !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
 
 export function PhoneShowcase() {
@@ -91,7 +64,7 @@ export function PhoneShowcase() {
   }, [app])
 
   const onAppLoad = (e: SyntheticEvent<HTMLIFrameElement>) => {
-    injectSafeAreas(e.currentTarget)
+    injectAppCss(e.currentTarget, appCss())
     // dá um tempo para o React Native Web hidratar e as fontes de ícones chegarem
     setTimeout(() => setApp('on'), 700)
   }
@@ -111,7 +84,7 @@ export function PhoneShowcase() {
               React Native · Expo · Mapbox · TypeScript
             </span>
             <div className="links">
-              <a href={pinhalTour.app} target="_blank" rel="noopener">Abrir o app ↗</a>
+              <a className="btn" href={pinhalTour.page} target="_blank" rel="noopener">Abrir o app ↗</a>
               <a href={pinhalTour.repo} target="_blank" rel="noopener">Código ↗</a>
             </div>
           </div>
@@ -127,20 +100,9 @@ export function PhoneShowcase() {
                 ))}
                 {app !== 'off' && (
                   <iframe className={live ? 'app on' : 'app'} src={pinhalTour.app} title="App PinhalTour (versão web)"
-                    onLoad={onAppLoad} tabIndex={live ? 0 : -1} aria-hidden={!live} />
+                    allow="camera" onLoad={onAppLoad} tabIndex={live ? 0 : -1} aria-hidden={!live} />
                 )}
-                {live && (
-                  <div className="statusbar" aria-hidden="true">
-                    <span>9:41</span>
-                    <i className="camera" />
-                    <svg viewBox="0 0 44 12" width="44" height="12">
-                      <rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="6" width="3" height="6" rx="1" />
-                      <rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" />
-                      <rect x="23" y="1" width="18" height="10" rx="3" fill="none" stroke="currentColor" strokeWidth="1.2" />
-                      <rect x="25" y="3" width="12" height="6" rx="1.5" /><rect x="42" y="4" width="1.5" height="4" rx=".75" />
-                    </svg>
-                  </div>
-                )}
+                {live && <StatusBar />}
               </div>
             </div>
             {live ? (

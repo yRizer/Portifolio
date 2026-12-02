@@ -1,0 +1,11 @@
+{
+  "name": "PinhalTour",
+  "short_name": "PinhalTour",
+  "description": "App de turismo de Espírito Santo do Pinhal (versão web)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5EFE0",
+  "theme_color": "#F5EFE0"
+}
