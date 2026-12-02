@@ -18,8 +18,8 @@ html,body{overflow-x:clip}
 html{scroll-behavior:smooth}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-display);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;transition:background-color .4s, color .4s}
 a{color:inherit}
-/* fundo interativo (WaveField): fica atrás de tudo e não pega clique */
-.wave-field{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+/* fundo interativo (WaveField): fumaça de luz numa grade pequena, esticada e desfocada; fica atrás de tudo e não pega clique */
+.wave-field{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;filter:blur(8px)}
 h1,h2,h3{margin:0;line-height:1.05;text-wrap:balance;font-weight:600}
 p{margin:0}
 :focus-visible{outline:1px solid var(--ink);outline-offset:4px;border-radius:4px}
