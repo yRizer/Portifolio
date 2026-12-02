@@ -11,7 +11,7 @@ import { useEffect, useRef } from 'react'
  */
 
 const SCALE = 1 / 240 // tamanho das nuvens: 1 unidade de ruído ≈ 240px
-const LIGHT_R = 68 // raio da luz do cursor (px)
+const LIGHT_R = 122 // raio da luz do cursor (px)
 const FRAME_MS = 1000 / 30
 const STIR_FADE = 1.6 // s para a mexida do mouse sumir (~37%)
 
