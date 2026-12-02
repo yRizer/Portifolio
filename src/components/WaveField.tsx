@@ -11,7 +11,8 @@ import { useEffect, useRef } from 'react'
  */
 
 const SCALE = 1 / 240 // tamanho das nuvens: 1 unidade de ruído ≈ 240px
-const LIGHT_R = 122 // raio da luz do cursor (px)
+const LIGHT_R = 175 // raio da área iluminada pelo cursor (350px de diâmetro)
+const LIGHT_TAIL = 50 // a luz fraca vai mais longe que a área principal (px)
 const FRAME_MS = 1000 / 30
 const STIR_FADE = 1.6 // s para a mexida do mouse sumir (~37%)
 
@@ -47,6 +48,12 @@ function fbm(x: number, y: number) {
   return (noise(x, y) * 0.5 + noise(x * 2.03 + 5.2, y * 2.03 + 1.3) * 0.25 + noise(x * 4.01 + 1.7, y * 4.01 + 9.2) * 0.125) / 0.875
 }
 
+/** Curva 0→1 sem quina no começo nem no fim (smootherstep), para a luz não ter borda. */
+const smoother = (x: number) => {
+  if (x >= 1) return 1
+  return x * x * x * (x * (x * 6 - 15) + 10)
+}
+
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
@@ -79,7 +86,7 @@ export function WaveField() {
       const dark = rgb[0] > 128
       // longe da luz a fumaça some (abaixo de ~1% o canvas só mostraria degraus de cor); perto dela acende
       base = 0
-      lit = dark ? 0.15 : 0.055
+      lit = dark ? 0.3 : 0.45
     }
 
     const resize = () => {
@@ -100,16 +107,16 @@ export function WaveField() {
       lastFrame = now
       const t = reduce.matches ? 0 : (now - t0) / 1000
       // a luz segue o cursor com um pequeno atraso
-      const k = 1 - Math.exp(-dt * 7)
+      const k = 1 - Math.exp(-dt * 3) // segue o cursor devagar, sem trancos
       light.x += (target.x - light.x) * k
       light.y += (target.y - light.y) * k
-      light.on += (target.on - light.on) * (1 - Math.exp(-dt * 2.5))
+      light.on += (target.on - light.on) * (1 - Math.exp(-dt * 1.5))
       const stirFade = Math.exp(-dt / STIR_FADE)
 
       const [r, g, b] = rgb
       const color = (b << 16) | (g << 8) | r // ImageData em little-endian: ABGR
       const lx = light.x / CELL, ly = light.y / CELL
-      const lr2 = (LIGHT_R / CELL) ** 2
+      const inner = LIGHT_R / CELL, outer = (LIGHT_R + LIGHT_TAIL) / CELL
       const on = light.on
       const s = CELL * SCALE
       // vento: as camadas do ruído andam em direções e velocidades diferentes
@@ -118,28 +125,35 @@ export function WaveField() {
       for (let j = 0; j < gh; j++) {
         for (let i = 0; i < gw; i++) {
           const idx = j * gw + i
+          const dx = i - lx, dy = j - ly
+          // queda bem suave: a área principal some até 175px e uma luz fraca vai até 225px
+          const dist = Math.sqrt(dx * dx + dy * dy)
+          const glow = dist >= outer ? 0
+            : (0.82 * (1 - smoother(dist / inner)) + 0.18 * (1 - smoother(dist / outer))) * on
+          sx[idx] *= stirFade
+          sy[idx] *= stirFade
+          // longe da luz não há o que desenhar: pula o ruído (a maior parte da tela)
+          if (base === 0 && glow < 0.002) { px[idx] = 0; continue }
+
           const x = i * s + sx[idx], y = j * s + sy[idx]
           // distorção de domínio: o ruído desloca o próprio ruído, o que dá o aspecto de fumaça
           const qx = fbm2(x + ax, y + ay)
           const qy = fbm2(x + 5.2 + bx, y + 1.3 + by)
           const f = fbm(x + 4 * qx + cx, y + 4 * qy + cy)
           const dens = smooth(0.42, 0.85, f)
-
-          const dx = i - lx, dy = j - ly
-          const glow = Math.exp(-(dx * dx + dy * dy) / lr2) * on
-          // a luz acende a fumaça e deixa um brilho fraco mesmo onde ela é rala
-          const a = dens * (base + lit * glow) + glow * 0.0125
+          // só a fumaça acende; o cursor não brilha sozinho
+          const a = dens * (base + lit * glow)
           px[idx] = a < 0.004 ? 0 : (((Math.min(1, a) * 255) | 0) << 24) | color
-
-          sx[idx] *= stirFade
-          sy[idx] *= stirFade
         }
       }
       ctx!.putImageData(img, 0, 0)
     }
 
-    const busy = () =>
-      !reduce.matches || Math.abs(target.on - light.on) > 0.01 || Math.hypot(target.x - light.x, target.y - light.y) > 1
+    const busy = () => {
+      // sem cursor e sem fumaça de fundo a tela fica vazia: o laço dorme até o mouse voltar
+      if (base === 0 && target.on === 0 && light.on < 0.002) return false
+      return !reduce.matches || Math.abs(target.on - light.on) > 0.01 || Math.hypot(target.x - light.x, target.y - light.y) > 1
+    }
 
     const loop = (now: number) => {
       raf = 0
