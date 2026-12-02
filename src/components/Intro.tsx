@@ -5,9 +5,11 @@ export function Intro() {
   return (
     <section className="intro" id="inicio">
       <div className="stage" id="stage">
-        <div className="beam" />
-        <div className="grain" />
-        <div className="spot" />
+        <div className="lights" aria-hidden="true">
+          <div className="beam" />
+          <div className="grain" />
+          <div className="spot" />
+        </div>
         <div className="hello">
           <span className="label">{profile.role}</span>
           <h1>Olá, sou Taynan<span className="dot">.</span></h1>

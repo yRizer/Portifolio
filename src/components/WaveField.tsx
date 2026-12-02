@@ -11,7 +11,7 @@ import { useEffect, useRef } from 'react'
  */
 
 const SCALE = 1 / 240 // tamanho das nuvens: 1 unidade de ruído ≈ 240px
-const LIGHT_R = 340 // raio da luz do cursor (px)
+const LIGHT_R = 68 // raio da luz do cursor (px)
 const FRAME_MS = 1000 / 30
 const STIR_FADE = 1.6 // s para a mexida do mouse sumir (~37%)
 
@@ -77,9 +77,9 @@ export function WaveField() {
       const g = getComputedStyle(document.documentElement).getPropertyValue('--glow').trim() || '0,0,0'
       rgb = g.split(',').map((n) => parseInt(n) || 0)
       const dark = rgb[0] > 128
-      // escuro: fumaça branca que a luz acende; claro: névoa cinza leve que a luz adensa
-      base = dark ? 0.1 : 0.05
-      lit = dark ? 0.3 : 0.11
+      // longe da luz a fumaça some (abaixo de ~1% o canvas só mostraria degraus de cor); perto dela acende
+      base = 0
+      lit = dark ? 0.15 : 0.055
     }
 
     const resize = () => {
@@ -128,7 +128,7 @@ export function WaveField() {
           const dx = i - lx, dy = j - ly
           const glow = Math.exp(-(dx * dx + dy * dy) / lr2) * on
           // a luz acende a fumaça e deixa um brilho fraco mesmo onde ela é rala
-          const a = dens * (base + lit * glow) + glow * 0.025
+          const a = dens * (base + lit * glow) + glow * 0.0125
           px[idx] = a < 0.004 ? 0 : (((Math.min(1, a) * 255) | 0) << 24) | color
 
           sx[idx] *= stirFade
