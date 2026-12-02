@@ -6,7 +6,6 @@ export function Intro() {
     <section className="intro" id="inicio">
       <div className="stage" id="stage">
         <div className="lights" aria-hidden="true">
-          <div className="beam" />
           <div className="grain" />
           <div className="spot" />
         </div>

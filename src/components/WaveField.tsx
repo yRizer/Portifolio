@@ -1,18 +1,15 @@
 import { useEffect, useRef } from 'react'
 
 /**
- * Fundo interativo: uma camada fixa de fumaça, levada por um vento suave de ruído, e o cursor
- * (ou o dedo) como uma luz grande que acende a fumaça em volta. O movimento do mouse mexe só um
- * pouco a fumaça.
+ * Fundo interativo: uma camada fixa de fumaça, levada por um vento suave de ruído. O cursor (ou o
+ * dedo) e a luz que cresce na apresentação inicial acendem a fumaça; a luz em si não aparece. O
+ * movimento do mouse mexe só um pouco a fumaça. Os valores ficam em `window.fumaca` para testes.
  *
  * A fumaça é ruído (fBm) com distorção de domínio, calculado numa grade pequena (uma célula a
  * cada 10 a 12px) e esticado com desfoque pelo navegador. Roda a no máximo 30 quadros por segundo,
  * para com a aba escondida e fica parada (um quadro só) com "reduzir movimento".
  */
 
-const SCALE = 1 / 240 // tamanho das nuvens: 1 unidade de ruído ≈ 240px
-const LIGHT_R = 175 // raio da área iluminada pelo cursor (350px de diâmetro)
-const LIGHT_TAIL = 50 // a luz fraca vai mais longe que a área principal (px)
 const FRAME_MS = 1000 / 30
 const STIR_FADE = 1.6 // s para a mexida do mouse sumir (~37%)
 
@@ -59,6 +56,49 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
+export type FumacaTema = { fundo: number; luz: number }
+export type FumacaConfig = {
+  escuro: FumacaTema
+  claro: FumacaTema
+  raio: number
+  cauda: number
+  apresentacao: number
+  seguir: number
+  densidadeMin: number
+  densidadeMax: number
+  escala: number
+  vento: number
+  mexida: number
+  desfoque: number
+  reset: () => void
+}
+
+/**
+ * Valores ajustáveis. Ficam em `window.fumaca` para testar pelo console do navegador
+ * (ex.: `fumaca.claro.luz = 0.9`); valem a partir do próximo quadro. `fumaca.reset()` volta ao padrão.
+ */
+const DEFAULTS = {
+  escuro: { fundo: 0.08, luz: 0.3 }, // opacidade da fumaça longe da luz e o quanto a luz a acende
+  claro: { fundo: 0.08, luz: 0.7 },
+  raio: 175, // raio da área iluminada pelo cursor (px): 350px de diâmetro
+  cauda: 50, // até onde a luz fraca vai além do raio (px)
+  apresentacao: 0.85, // força da luz que cresce na apresentação inicial (0 desliga)
+  seguir: 3, // velocidade com que a luz alcança o cursor (maior = mais rápido)
+  densidadeMin: 0.42, // abaixo disso o ruído vira ar limpo
+  densidadeMax: 0.85, // acima disso a fumaça é densa; aproximar os dois dá mais contraste/detalhe
+  escala: 240, // tamanho das nuvens (px por unidade de ruído)
+  vento: 1, // velocidade do vento
+  mexida: 0.35, // quanto o movimento do mouse empurra a fumaça
+  desfoque: 12, // desfoque do canvas (px)
+}
+
+function makeConfig(): FumacaConfig {
+  const c = structuredClone(DEFAULTS) as Omit<FumacaConfig, 'reset'>
+  return Object.assign(c, {
+    reset() { Object.assign(this, structuredClone(DEFAULTS)) },
+  })
+}
+
 export function WaveField() {
   const ref = useRef<HTMLCanvasElement>(null)
 
@@ -67,15 +107,21 @@ export function WaveField() {
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
 
+    const cfg = makeConfig()
+    const w = window as Window & { fumaca?: FumacaConfig }
+    w.fumaca = cfg
+    console.info('%cFumaça do fundo: ajuste pelo console em window.fumaca (ex.: fumaca.claro.luz = 0.9; fumaca.reset())', 'color:#888')
+
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+    const stage = document.getElementById('stage')
     let gw = 0, gh = 0, CELL = 10 // px de tela por célula (12 em telas grandes)
     let sx = new Float32Array(0), sy = new Float32Array(0) // mexida do mouse (deslocamento no ruído)
     let img: ImageData | null = null
     let px = new Uint32Array(0)
-    let rgb = [0, 0, 0], base = 0.1, lit = 0.5
-    let raf = 0, lastFrame = 0
+    let rgb = [0, 0, 0], dark = true
+    let raf = 0, lastFrame = 0, blur = -1
     const t0 = performance.now()
-    // luz: posição alvo (cursor) e posição suavizada; "on" acende e apaga devagar
+    // luz do cursor: posição alvo e posição suavizada; "on" acende e apaga devagar
     const target = { x: innerWidth / 2, y: innerHeight * 0.4, on: 0 }
     const light = { ...target }
     let last: { x: number; y: number } | null = null
@@ -83,10 +129,7 @@ export function WaveField() {
     const readTheme = () => {
       const g = getComputedStyle(document.documentElement).getPropertyValue('--glow').trim() || '0,0,0'
       rgb = g.split(',').map((n) => parseInt(n) || 0)
-      const dark = rgb[0] > 128
-      // longe da luz a fumaça some (abaixo de ~1% o canvas só mostraria degraus de cor); perto dela acende
-      base = 0
-      lit = dark ? 0.3 : 0.45
+      dark = rgb[0] > 128
     }
 
     const resize = () => {
@@ -101,47 +144,82 @@ export function WaveField() {
       draw(performance.now())
     }
 
+    /**
+     * Luz da apresentação: o mesmo brilho que antes era um degradê (.beam), agora acendendo a fumaça.
+     * Nasce embaixo da tela e cresce com o scroll (--p); some na saída (--x).
+     */
+    const stageLight = () => {
+      if (!stage || cfg.apresentacao <= 0) return null
+      const p = parseFloat(stage.style.getPropertyValue('--p')) || 0
+      const xOut = parseFloat(stage.style.getPropertyValue('--x')) || 0
+      const r = stage.getBoundingClientRect()
+      if (r.bottom <= 0 || xOut >= 1) return null
+      const vmax = Math.max(innerWidth, innerHeight)
+      const scale = 0.35 + p * 0.9
+      return {
+        x: r.left + r.width / 2,
+        y: r.top - r.height * 0.2 + vmax * 0.7,
+        rad: vmax * 0.7 * scale * 0.72, // o degradê antigo ficava transparente a ~70% do raio
+        power: cfg.apresentacao * (1 - xOut),
+      }
+    }
+
     function draw(now: number) {
       if (!img) return
       const dt = Math.min(0.1, (now - lastFrame) / 1000 || 0)
       lastFrame = now
-      const t = reduce.matches ? 0 : (now - t0) / 1000
-      // a luz segue o cursor com um pequeno atraso
-      const k = 1 - Math.exp(-dt * 3) // segue o cursor devagar, sem trancos
+      const t = reduce.matches ? 0 : ((now - t0) / 1000) * cfg.vento
+      const k = 1 - Math.exp(-dt * cfg.seguir) // a luz segue o cursor devagar, sem trancos
       light.x += (target.x - light.x) * k
       light.y += (target.y - light.y) * k
       light.on += (target.on - light.on) * (1 - Math.exp(-dt * 1.5))
       const stirFade = Math.exp(-dt / STIR_FADE)
+      if (cfg.desfoque !== blur) { blur = cfg.desfoque; canvas!.style.filter = `blur(${blur}px)` }
 
+      const tema = dark ? cfg.escuro : cfg.claro
+      const base = tema.fundo, lit = tema.luz
       const [r, g, b] = rgb
       const color = (b << 16) | (g << 8) | r // ImageData em little-endian: ABGR
       const lx = light.x / CELL, ly = light.y / CELL
-      const inner = LIGHT_R / CELL, outer = (LIGHT_R + LIGHT_TAIL) / CELL
+      const inner = cfg.raio / CELL, outer = (cfg.raio + cfg.cauda) / CELL
       const on = light.on
-      const s = CELL * SCALE
+      const sl = stageLight()
+      const slx = sl ? sl.x / CELL : 0, sly = sl ? sl.y / CELL : 0
+      const slr = sl ? Math.max(1, sl.rad / CELL) : 1, slp = sl ? sl.power : 0
+      const s = CELL / cfg.escala
+      const dMin = cfg.densidadeMin, dMax = Math.max(dMin + 0.01, cfg.densidadeMax)
       // vento: as camadas do ruído andam em direções e velocidades diferentes
       const ax = t * 0.035, ay = t * -0.02, bx = t * -0.025, by = t * 0.03, cx = t * 0.018, cy = t * 0.012
 
       for (let j = 0; j < gh; j++) {
         for (let i = 0; i < gw; i++) {
           const idx = j * gw + i
-          const dx = i - lx, dy = j - ly
-          // queda bem suave: a área principal some até 175px e uma luz fraca vai até 225px
-          const dist = Math.sqrt(dx * dx + dy * dy)
-          const glow = dist >= outer ? 0
-            : (0.82 * (1 - smoother(dist / inner)) + 0.18 * (1 - smoother(dist / outer))) * on
           sx[idx] *= stirFade
           sy[idx] *= stirFade
-          // longe da luz não há o que desenhar: pula o ruído (a maior parte da tela)
-          if (base === 0 && glow < 0.002) { px[idx] = 0; continue }
+
+          // luz do cursor: área principal até o raio e uma luz fraca até raio + cauda, sem borda
+          let glow = 0
+          if (on > 0.002) {
+            const dx = i - lx, dy = j - ly
+            const dist = Math.sqrt(dx * dx + dy * dy)
+            if (dist < outer) glow = (0.82 * (1 - smoother(dist / inner)) + 0.18 * (1 - smoother(dist / outer))) * on
+          }
+          // luz da apresentação, somada como duas luzes (sem passar de 1)
+          if (slp > 0) {
+            const dx = i - slx, dy = j - sly
+            const dist = Math.sqrt(dx * dx + dy * dy)
+            if (dist < slr) glow = 1 - (1 - glow) * (1 - (1 - smoother(dist / slr)) * slp)
+          }
+          // longe de qualquer luz e sem fumaça de fundo não há o que desenhar: pula o ruído
+          if (base <= 0 && glow < 0.002) { px[idx] = 0; continue }
 
           const x = i * s + sx[idx], y = j * s + sy[idx]
           // distorção de domínio: o ruído desloca o próprio ruído, o que dá o aspecto de fumaça
           const qx = fbm2(x + ax, y + ay)
           const qy = fbm2(x + 5.2 + bx, y + 1.3 + by)
           const f = fbm(x + 4 * qx + cx, y + 4 * qy + cy)
-          const dens = smooth(0.42, 0.85, f)
-          // só a fumaça acende; o cursor não brilha sozinho
+          const dens = smooth(dMin, dMax, f)
+          // só a fumaça acende; a luz em si não aparece
           const a = dens * (base + lit * glow)
           px[idx] = a < 0.004 ? 0 : (((Math.min(1, a) * 255) | 0) << 24) | color
         }
@@ -150,9 +228,13 @@ export function WaveField() {
     }
 
     const busy = () => {
-      // sem cursor e sem fumaça de fundo a tela fica vazia: o laço dorme até o mouse voltar
-      if (base === 0 && target.on === 0 && light.on < 0.002) return false
-      return !reduce.matches || Math.abs(target.on - light.on) > 0.01 || Math.hypot(target.x - light.x, target.y - light.y) > 1
+      const tema = dark ? cfg.escuro : cfg.claro
+      const moving = Math.abs(target.on - light.on) > 0.01 || Math.hypot(target.x - light.x, target.y - light.y) > 1
+      if (reduce.matches) return moving
+      // fumaça de fundo ou luz da apresentação na tela: a fumaça anda sempre
+      if (tema.fundo > 0 || stageLight()) return true
+      // sem nada aceso a tela fica vazia: o laço dorme até o mouse voltar
+      return moving || light.on > 0.002
     }
 
     const loop = (now: number) => {
@@ -167,17 +249,17 @@ export function WaveField() {
     const move = (x: number, y: number) => {
       target.x = x; target.y = y; target.on = 1
       if (last && !reduce.matches) {
-        const mx = (x - last.x) * SCALE, my = (y - last.y) * SCALE
+        const mx = (x - last.x) / cfg.escala, my = (y - last.y) / cfg.escala
         const len = Math.hypot(mx, my)
         if (len > 0 && len < 0.5) {
           const ci = x / CELL, cj = y / CELL, R = 9, r2 = R * R * 0.5
           for (let j = Math.max(0, (cj - R) | 0); j < Math.min(gh, cj + R); j++) {
             for (let i = Math.max(0, (ci - R) | 0); i < Math.min(gw, ci + R); i++) {
-              const w = Math.exp(-((i - ci) ** 2 + (j - cj) ** 2) / r2)
+              const wgt = Math.exp(-((i - ci) ** 2 + (j - cj) ** 2) / r2)
               const idx = j * gw + i
               // pouca turbulência: empurra o ruído no sentido contrário (a fumaça vai junto com o mouse)
-              sx[idx] = Math.max(-0.12, Math.min(0.12, sx[idx] - mx * w * 0.35))
-              sy[idx] = Math.max(-0.12, Math.min(0.12, sy[idx] - my * w * 0.35))
+              sx[idx] = Math.max(-0.12, Math.min(0.12, sx[idx] - mx * wgt * cfg.mexida))
+              sy[idx] = Math.max(-0.12, Math.min(0.12, sy[idx] - my * wgt * cfg.mexida))
             }
           }
         }
@@ -191,8 +273,9 @@ export function WaveField() {
     const onPointerDown = (e: PointerEvent) => { if (e.pointerType !== 'mouse') { last = null; move(e.clientX, e.clientY) } }
     const onTouchMove = (e: TouchEvent) => { const t = e.touches[0]; if (t) move(t.clientX, t.clientY) }
     const onVisible = () => { if (!document.hidden) wake() }
-    const onTheme = () => { readTheme(); draw(performance.now()) }
+    const onTheme = () => { readTheme(); draw(performance.now()); wake() }
     const onMotion = () => { draw(performance.now()); wake() }
+    const onScroll = () => wake()
 
     readTheme()
     resize()
@@ -200,8 +283,11 @@ export function WaveField() {
     const themeObs = new MutationObserver(onTheme)
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     const scheme = matchMedia('(prefers-color-scheme: dark)')
+    // mudanças feitas pelo console também acordam o laço
+    const poke = setInterval(wake, 500)
 
     addEventListener('resize', resize)
+    addEventListener('scroll', onScroll, { passive: true })
     addEventListener('pointermove', onPointerMove, { passive: true })
     addEventListener('pointerdown', onPointerDown, { passive: true })
     addEventListener('touchmove', onTouchMove, { passive: true })
@@ -213,8 +299,11 @@ export function WaveField() {
 
     return () => {
       cancelAnimationFrame(raf)
+      clearInterval(poke)
       themeObs.disconnect()
+      if (w.fumaca === cfg) delete w.fumaca
       removeEventListener('resize', resize)
+      removeEventListener('scroll', onScroll)
       removeEventListener('pointermove', onPointerMove)
       removeEventListener('pointerdown', onPointerDown)
       removeEventListener('touchmove', onTouchMove)
