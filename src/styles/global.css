@@ -16,8 +16,17 @@
 *{box-sizing:border-box}
 html,body{overflow-x:clip}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--ink);font-family:var(--f-display);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;transition:background-color .4s, color .4s}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-display);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;transition:background-color .4s, color .4s}
 a{color:inherit}
+/* barra de rolagem: trilho invisível e barra na cor do tema, translúcida até o hover */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(var(--glow),.22);border-radius:999px;border:2px solid transparent;background-clip:padding-box;transition:background-color .2s}
+::-webkit-scrollbar-thumb:hover{background:rgba(var(--glow),.55);background-clip:padding-box}
+::-webkit-scrollbar-thumb:active{background:rgba(var(--glow),.7);background-clip:padding-box}
+::-webkit-scrollbar-corner{background:transparent}
+/* Firefox não tem os pseudo-elementos acima (e no Chrome scrollbar-color os desligaria) */
+@supports not selector(::-webkit-scrollbar){ html{scrollbar-width:thin;scrollbar-color:rgba(var(--glow),.35) transparent} }
 /* fundo interativo (WaveField): fumaça de luz numa grade pequena, esticada e desfocada; fica atrás de tudo e não pega clique */
 .wave-field{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;filter:blur(12px)}
 h1,h2,h3{margin:0;line-height:1.05;text-wrap:balance;font-weight:600}
@@ -47,7 +56,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .intro{position:relative;height:300vh}
 .stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:grid;place-items:center}
 /* saída: a luz se apaga e o texto sobe e desfoca antes de a próxima seção entrar */
-.stage .beam,.stage .spot,.stage .grain{opacity:calc(1 - var(--x,0))}
+.stage .spot,.stage .grain{opacity:calc(1 - var(--x,0))}
 .stage .hello{opacity:calc(1 - var(--x,0));filter:blur(calc(var(--x,0) * 8px));translate:0 calc(var(--x,0) * -10vh)}
 /* as luzes somem no rodapé por máscara (não pintam a cor do fundo por cima da fumaça do WaveField) */
 .stage .lights{position:absolute;inset:0;overflow:hidden;pointer-events:none;mask-image:linear-gradient(#000 60%, transparent);-webkit-mask-image:linear-gradient(#000 60%, transparent)}
@@ -57,8 +66,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .figs b{display:block;font-size:clamp(1.6rem, 3.4vw, 2.4rem);font-weight:600;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
 .figs span{display:block;margin-top:.35rem;font-size:.82rem;color:var(--muted);line-height:1.4}
 @media (max-width:520px){ .figs{grid-template-columns:1fr} }
-.beam{position:absolute;left:50%;top:-20%;width:140vmax;height:140vmax;transform:translateX(-50%) scale(calc(.35 + var(--p,0) * .9));
-  background:radial-gradient(closest-side, rgba(var(--glow),calc(.15 * var(--ga))), rgba(var(--glow),calc(.04 * var(--ga))) 45%, transparent 70%);pointer-events:none}
+/* o brilho que crescia no scroll (.beam) agora é a luz da apresentação no WaveField, que acende a fumaça */
 .spot{position:absolute;inset:0;pointer-events:none;background:radial-gradient(380px circle at var(--mx,50%) var(--my,40%), rgba(var(--glow),calc(.07 * var(--ga))), transparent 60%)}
 .grain{position:absolute;inset:0;pointer-events:none;opacity:.4;background-image:radial-gradient(rgba(var(--glow),.08) 1px, transparent 1px);background-size:3px 3px;mask-image:radial-gradient(circle at 50% 45%, #000 0, transparent 70%);-webkit-mask-image:radial-gradient(circle at 50% 45%, #000 0, transparent 70%)}
 .hello{position:relative;text-align:center;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
