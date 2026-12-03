@@ -3,6 +3,7 @@ import { Intro } from './components/Intro'
 import { About } from './components/About'
 import { Featured } from './components/Featured'
 import { Projects } from './components/Projects'
+import { HtrCase } from './components/HtrCase'
 import { PhoneShowcase } from './components/PhoneShowcase'
 import { Timeline } from './components/Timeline'
 import { Contact } from './components/Contact'
@@ -26,6 +27,8 @@ export default function App() {
         <Featured />
         <Rule />
         <Projects />
+        <Rule />
+        <HtrCase />
         <PhoneShowcase />
         <Rule />
         <Timeline />
