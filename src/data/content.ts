@@ -43,6 +43,45 @@ export const detector = {
   line: img('detector/linha.webp'),
 }
 
+// Transcrição assistida: linhas reais do acervo, com o rascunho do modelo e a revisão humana salva na plataforma.
+// Cada linha é uma lista de trechos: texto igual nos dois, ou { ia, fix } onde a pessoa corrigiu.
+export type ReviewPart = string | { ia: string; fix: string }
+
+export const htr = {
+  repos: {
+    pipeline: 'https://github.com/yRizer/Plataforma-HTR',
+    site: 'https://github.com/yRizer/Site-Transcricao-HTR',
+  },
+  figures: [
+    { value: '1.061', label: 'linhas revisadas por pessoas na plataforma' },
+    { value: '7,2%', label: 'de erro por caractere no modelo atual (CER)' },
+    { value: '32', label: 'páginas de atas e inquéritos já revisadas' },
+  ],
+  cycle: [
+    { step: 'Detecta', tool: 'YOLO', text: 'encontra e recorta cada linha da página' },
+    { step: 'Lê', tool: 'TrOCR', text: 'escreve um rascunho e dá a confiança de cada trecho' },
+    { step: 'Revisa', tool: 'React + Express', text: 'uma pessoa confere, começando pelas linhas de menor confiança' },
+    { step: 'Re-treina', tool: 'Extrair DB', text: 'as correções viram dataset e o modelo é treinado de novo' },
+  ],
+  specs: [
+    { k: 'front-end', v: 'React 19, Vite, React Router' },
+    { k: 'back-end', v: 'Node.js, Express 5, Multer; integra com o pipeline via Docker' },
+    { k: 'pipeline', v: 'Python, YOLO, TrOCR (Hugging Face), OpenCV, PyMuPDF' },
+    { k: 'escala', v: 'modo sequencial ou workers em paralelo com Redis Streams' },
+    { k: 'busca', v: 'RAG com pgvector e Ollama sobre o texto revisado' },
+  ],
+  lines: [
+    { src: img('htr/linha-pinhal.webp'), w: 899, h: 99, doc: 'Inquérito, 1884',
+      parts: ['Como requer. ', { ia: 'Pinhos', fix: 'Pinhal' }, ' 8 de 9br.o de 1884'] as ReviewPart[] },
+    { src: img('htr/linha-peixe.webp'), w: 865, h: 80, doc: 'Inquérito, 1884',
+      parts: ['do Rio do ', { ia: 'Pixe', fix: 'Peixe' }, ', ', { ia: 'seru', fix: 'em' }, ' meu carto'] as ReviewPart[] },
+    { src: img('htr/linha-inventario.webp'), w: 900, h: 70, doc: 'Inquérito, 1884',
+      parts: ['deu a ', { ia: 'discrever', fix: 'descrever' }, ' no Inventario dos bens'] as ReviewPart[] },
+    { src: img('htr/linha-houvesse.webp'), w: 883, h: 68, doc: 'Inquérito, 1884',
+      parts: ['finado ', { ia: 'houresse', fix: 'houvesse' }, ' collocado em seu'] as ReviewPart[] },
+  ],
+}
+
 export type Project = {
   kicker: string
   metric?: string
@@ -59,7 +98,8 @@ export const projects: Project[] = [
     metric: '~92% de acerto',
     title: 'Plataforma de Transcrição Assistida',
     text: 'Modelo HTR baseado em TrOCR lê cada linha do manuscrito. Uma aplicação web mostra o documento com as linhas destacadas e o rascunho da IA, para a equipe só revisar. As correções voltam para o re-treino.',
-    tech: 'React · Node.js · TypeScript · Python · Docker',
+    tech: 'React · Express · Python · TrOCR · Docker',
+    link: { label: 'Ver o case', href: '#transcricao' },
   },
   {
     kicker: 'IA · 2026',
