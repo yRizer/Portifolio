@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { ahp } from '../data/content'
 
 export function Featured() {
+  const [cur, setCur] = useState(0)
+  const screen = ahp.screens[cur]
   return (
     <section className="block" id="destaque">
       <div className="wrap">
@@ -30,10 +33,20 @@ export function Featured() {
           </div>
           <div className="stage3d fx" data-tilt>
             <div className="browser">
-              <div className="bar"><i /><i /><i /><span className="url">{ahp.host}</span></div>
-              <img className="shot" src={ahp.screenshot} width={1400} height={755} loading="lazy"
-                alt="Página inicial do Arquivo Histórico Pinhalense, com logo, menu e texto de apresentação sobre fundo de documentos antigos" />
+              <div className="bar"><i /><i /><i /><span className="url">{ahp.host}{screen.path}</span></div>
+              <img key={screen.src} className="shot swap" src={screen.src} width={1400} height={755}
+                loading={cur === 0 ? 'lazy' : 'eager'} alt={screen.alt} />
             </div>
+          </div>
+          <div className="screens fx">
+            <div className="tabs" role="tablist" aria-label="Telas do Arquivo Histórico Pinhalense">
+              {ahp.screens.map((s, i) => (
+                <button key={s.tab} type="button" role="tab" aria-selected={i === cur} onClick={() => setCur(i)}>
+                  {s.tab}
+                </button>
+              ))}
+            </div>
+            <p className="note" aria-live="polite">{screen.caption}</p>
           </div>
         </div>
       </div>
