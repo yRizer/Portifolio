@@ -13,11 +13,13 @@ import { useEffect, useRef } from 'react'
 const FRAME_MS = 1000 / 30
 const STIR_FADE = 1.6 // s para a mexida do mouse sumir (~37%)
 
-// ruído de valor 2D com tabela fixa (sem Math.random, igual a cada visita)
+// ruído de valor 2D com seed sorteada a cada carregamento da página (fumaça diferente a cada visita)
 const PERM = new Uint8Array(512)
 const VALS = new Float32Array(256)
+/** Seed do ruído deste carregamento (1..2147483646). */
+const SEED = 1 + Math.floor(Math.random() * 2147483646)
 {
-  let s = 1337
+  let s = SEED
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
   const p = Array.from({ length: 256 }, (_, i) => i)
   for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]] }
