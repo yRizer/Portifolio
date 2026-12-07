@@ -121,6 +121,16 @@ section.block > .wrap{padding-block:clamp(4rem, 10vw, 8rem)}
 .mobile .copy{display:grid;gap:1.2rem;min-width:0}
 .mobile h3{font-size:clamp(1.8rem, 4vw, 2.6rem);letter-spacing:-.03em}
 .mobile .desc{color:var(--muted);max-width:44ch}
+/* troca de app no celular */
+.app-switch{display:inline-flex;justify-self:start;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px}
+.app-switch button{font-family:var(--f-mono);font-size:.74rem;letter-spacing:.02em;padding:.45rem .95rem;border-radius:999px;border:0;background:transparent;color:var(--muted);cursor:pointer;transition:background .2s,color .2s}
+.app-switch button:hover{color:var(--ink)}
+.app-switch button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.app-switch button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.app-hint-inline{font-size:.85rem;color:var(--muted);max-width:44ch;border-left:2px solid var(--line);padding-left:.8rem}
+.app-copy{display:grid;gap:1.2rem;animation:app-in .45s ease both}
+@keyframes app-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){ .app-copy{animation:none} }
 .phone-stage{perspective:1100px;justify-self:center;position:relative}
 .phone-stage::before{content:"";position:absolute;inset:-25%;background:radial-gradient(closest-side, rgba(var(--glow),calc(.13 * var(--ga))), transparent);pointer-events:none}
 .phone{position:relative;width:270px;max-width:100%;aspect-ratio:9/19;border-radius:46px;padding:11px;background:#111;transform-style:preserve-3d;

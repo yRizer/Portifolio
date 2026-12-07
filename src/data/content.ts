@@ -118,7 +118,7 @@ export const projects: Project[] = [
   {
     kicker: 'API · TCC',
     title: 'API da Vinícola',
-    text: 'Back-end do TCC: cadastro de itens com QR code e imagens, com banco MySQL.',
+    text: 'Back-end do TCC: itens com QR code e imagens, cadastro, login e reservas de visitas, com banco MySQL e Docker. O app que usa a API roda no celular mais abaixo.',
     tech: 'Node.js · Fastify · MySQL',
     link: { label: 'Código', href: 'https://github.com/yRizer/TestesTccVinicola' },
     half: true,
@@ -133,12 +133,35 @@ export const projects: Project[] = [
   },
 ]
 
-export const pinhalTour = {
-  repo: 'https://github.com/yRizer/PinhalTour',
-  // versão web do app (gerada por npm run build:app), servida junto com o site
+/** Apps que rodam de verdade dentro do celular do portfólio (versões web geradas por npm run build:app). */
+export type MobileApp = {
+  id: string
+  name: string
+  kicker: string
+  desc: string
+  tech: string
+  links: { label: string; href: string }[]
+  /** versão web do app, servida junto com o site */
+  app: string
+  /** página que mostra o app sozinho: dentro do celular no computador, em tela cheia no celular */
+  page: string
+  /** pasta do app vista de dentro de app/ (lá o BASE_URL relativo não serve) */
+  pageSrc: string
+  screens: { src: string; caption: string }[]
+  /** dica mostrada embaixo do celular quando o app está rodando */
+  hint?: string
+}
+
+export const pinhalTour: MobileApp = {
+  id: 'pinhaltour',
+  name: 'PinhalTour',
+  kicker: 'Também no celular · 2025',
+  desc: 'Plataforma de turismo inteligente de Espírito Santo do Pinhal, feita em trio. O app traça rotas como a do Café e do Vinho com Mapbox, mostra eventos e pontos turísticos e lê QR codes dos totens.',
+  tech: 'React Native · Expo · Mapbox · TypeScript',
+  links: [{ label: 'Código', href: 'https://github.com/yRizer/PinhalTour' }],
   app: `${import.meta.env.BASE_URL}pinhaltour/`,
-  // página que mostra o app sozinho: dentro do celular no computador, em tela cheia no celular
   page: `${import.meta.env.BASE_URL}app/`,
+  pageSrc: '../pinhaltour/',
   screens: [
     { src: img('pinhaltour/inicio.webp'), caption: 'Tela inicial com rotas, categorias e eventos' },
     { src: img('pinhaltour/eventos.webp'), caption: 'Calendário de eventos da cidade' },
@@ -147,6 +170,30 @@ export const pinhalTour = {
     { src: img('pinhaltour/rota.webp'), caption: 'Rota traçada até o local' },
   ],
 }
+
+export const vinicola: MobileApp = {
+  id: 'vinicola',
+  name: 'Vinícola',
+  kicker: 'Também no celular · TCC',
+  desc: 'App do TCC, feito em equipe, para visitas a uma vinícola: o visitante lê o QR code de garrafas e pontos da vinícola para conhecer a história de cada um, vê o catálogo e agenda a visita. Fiz a API em Fastify e MySQL que ele usa. Aqui ela roda simulada no seu navegador, com os mesmos dados e regras.',
+  tech: 'React Native · Expo · Fastify · MySQL',
+  links: [
+    { label: 'Código do app', href: 'https://github.com/GaBr1elZ/TccVinicola' },
+    { label: 'API', href: 'https://github.com/yRizer/TestesTccVinicola' },
+  ],
+  app: `${import.meta.env.BASE_URL}vinicola/`,
+  page: `${import.meta.env.BASE_URL}app/?app=vinicola`,
+  pageSrc: '../vinicola/',
+  screens: [
+    { src: img('vinicola/inicio.webp'), caption: 'Boas-vindas com login, QR code e acesso sem conta' },
+    { src: img('vinicola/scanner.webp'), caption: 'Leitor de QR code das garrafas e pontos da vinícola' },
+    { src: img('vinicola/item.webp'), caption: 'História do item lido, vinda da API' },
+    { src: img('vinicola/reservas.webp'), caption: 'Agendamento de visitas com tipo de tour' },
+  ],
+  hint: 'Para entrar, use a conta de demonstração: na tela de login, é só tocar no aviso.',
+}
+
+export const mobileApps = [pinhalTour, vinicola]
 
 export const timeline = [
   {

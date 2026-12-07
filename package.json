@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "build:app": "bash scripts/build-pinhaltour.sh",
+    "build:app": "bash scripts/build-pinhaltour.sh && bash scripts/build-vinicola.sh",
     "preview": "vite preview",
     "typecheck": "tsc -b"
   },

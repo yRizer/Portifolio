@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
-import { pinhalTour } from '../data/content'
+import { mobileApps } from '../data/content'
 import { APP_WIDTH, StatusBar, appCss, injectAppCss, isDesktop } from '../lib/appFrame'
 
 const layers = Array.from({ length: 11 }, (_, i) => i + 1)
@@ -10,9 +10,13 @@ const canRunApp = () =>
   !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
 
 export function PhoneShowcase() {
-  const { screens } = pinhalTour
+  const [appIndex, setAppIndex] = useState(0)
+  const current = mobileApps[appIndex]
+  const { screens } = current
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
+  // seção perto da tela e versão web do app existe: o iframe pode ser montado
+  const [near, setNear] = useState(false)
   // off: só imagens · loading: iframe montado, ainda atrás das imagens · on: app visível
   const [app, setApp] = useState<'off' | 'loading' | 'on'>('off')
   const [showScreens, setShowScreens] = useState(false)
@@ -30,24 +34,32 @@ export function PhoneShowcase() {
     return () => clearInterval(id)
   }, [paused, live, screens.length])
 
-  // monta o app só quando a seção chega perto da tela e se a versão web existir
+  // só monta o app quando a seção chega perto da tela
   useEffect(() => {
     const stage = stageRef.current
     if (!stage || !canRunApp()) return
-    let cancelled = false
     const io = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return
         io.disconnect()
-        fetch(pinhalTour.app, { method: 'HEAD' })
-          .then((r) => { if (r.ok && !cancelled) setApp('loading') })
-          .catch(() => {})
+        setNear(true)
       },
       { rootMargin: '600px 0px' },
     )
     io.observe(stage)
-    return () => { cancelled = true; io.disconnect() }
+    return () => io.disconnect()
   }, [])
+
+  // ao chegar perto ou trocar de app: confere se a versão web existe e carrega atrás das imagens
+  useEffect(() => {
+    if (!near) return
+    let cancelled = false
+    setApp('off')
+    fetch(current.app, { method: 'HEAD' })
+      .then((r) => { if (r.ok && !cancelled) setApp('loading') })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [near, current.app])
 
   // escala o app (renderizado com largura de celular) para o tamanho da tela do mockup
   useEffect(() => {
@@ -69,29 +81,44 @@ export function PhoneShowcase() {
     setTimeout(() => setApp('on'), 700)
   }
 
+  const pickApp = (i: number) => {
+    if (i === appIndex) return
+    setAppIndex(i)
+    setIndex(0)
+    setShowScreens(false)
+  }
+
   return (
     <section className="block" id="mobile">
       <div className="wrap">
         <div className="mobile">
           <div className="copy fx">
-            <span className="label">Também no celular · 2025</span>
-            <h3>PinhalTour</h3>
-            <p className="desc">
-              Plataforma de turismo inteligente de Espírito Santo do Pinhal, feita em trio. O app traça rotas como a do
-              Café e do Vinho com Mapbox, mostra eventos e pontos turísticos e lê QR codes dos totens.
-            </p>
-            <span className="label" style={{ textTransform: 'none', letterSpacing: 0 }}>
-              React Native · Expo · Mapbox · TypeScript
-            </span>
-            <div className="links">
-              <a className="btn" href={pinhalTour.page} target="_blank" rel="noopener">Abrir o app ↗</a>
-              <a href={pinhalTour.repo} target="_blank" rel="noopener">Código ↗</a>
+            <div className="app-switch" role="tablist" aria-label="App no celular">
+              {mobileApps.map((a, i) => (
+                <button key={a.id} type="button" role="tab" aria-selected={i === appIndex}
+                  aria-controls="mobile-app" onClick={() => pickApp(i)}>
+                  {a.name}
+                </button>
+              ))}
+            </div>
+            <div id="mobile-app" role="tabpanel" className="app-copy" key={current.id}>
+              <span className="label">{current.kicker}</span>
+              <h3>{current.name}</h3>
+              <p className="desc">{current.desc}</p>
+              <span className="label" style={{ textTransform: 'none', letterSpacing: 0 }}>{current.tech}</span>
+              {current.hint && <p className="app-hint-inline">{current.hint}</p>}
+              <div className="links">
+                <a className="btn" href={current.page} target="_blank" rel="noopener">Abrir o app ↗</a>
+                {current.links.map((l) => (
+                  <a key={l.href} href={l.href} target="_blank" rel="noopener">{l.label} ↗</a>
+                ))}
+              </div>
             </div>
           </div>
           <div className="phone-stage fx" data-tilt ref={stageRef}
             onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
             <div className="phone" role="group" aria-roledescription={live ? undefined : 'carrossel'}
-              aria-label={live ? 'App PinhalTour rodando no navegador' : 'Telas do app PinhalTour'}>
+              aria-label={live ? `App ${current.name} rodando no navegador` : `Telas do app ${current.name}`}>
               {layers.map((i) => <span key={i} className="layer" style={{ ['--i' as string]: i }} />)}
               <div className="screen" ref={screenRef}>
                 {screens.map((s, i) => (
@@ -99,7 +126,8 @@ export function PhoneShowcase() {
                     aria-hidden={live || i !== index} loading="lazy" />
                 ))}
                 {app !== 'off' && (
-                  <iframe className={live ? 'app on' : 'app'} src={pinhalTour.app} title="App PinhalTour (versão web)"
+                  <iframe key={current.id} className={live ? 'app on' : 'app'} src={current.app}
+                    title={`App ${current.name} (versão web)`}
                     allow="camera" onLoad={onAppLoad} tabIndex={live ? 0 : -1} aria-hidden={!live} />
                 )}
                 {live && <StatusBar />}
