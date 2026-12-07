@@ -14,7 +14,7 @@
 #   VINICOLA_BASE_URL  caminho onde o app fica publicado (padrão: /Portifolio/vinicola)
 set -euo pipefail
 
-REF="${VINICOLA_REF:-66f39b0fb171718cf2d5a62edeee0042fcb490d6}"  # main + API de demonstração, câmera e "Sem câmera"
+REF="${VINICOLA_REF:-dbd4aca9489b6a0047ec459feb76ce80398df20b}"  # main + API de demonstração, câmera, "Sem câmera" e ajustes de telas
 BASE_URL="${VINICOLA_BASE_URL:-/Portifolio/vinicola}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/public/vinicola"
