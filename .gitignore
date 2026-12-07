@@ -4,5 +4,6 @@ dist
 .DS_Store
 .env
 *.tsbuildinfo
-# versão web do PinhalTour, gerada por npm run build:app (no deploy roda no GitHub Actions)
+# versões web dos apps (PinhalTour e Vinícola), geradas por npm run build:app (no deploy roda no GitHub Actions)
 public/pinhaltour
+public/vinicola

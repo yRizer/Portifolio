@@ -24,7 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # app PinhalTour exportado para web, roda dentro do celular do site
+      # apps PinhalTour e Vinícola exportados para web, rodam dentro do celular do site
       - run: npm run build:app
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3

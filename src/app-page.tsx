@@ -1,11 +1,14 @@
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { pinhalTour } from './data/content'
+import { mobileApps, type MobileApp } from './data/content'
 import { APP_WIDTH, StatusBar, appCss, injectAppCss, isDesktop } from './lib/appFrame'
 import './styles/global.css'
 
+/** Qual app mostrar: app/ é o PinhalTour, app/?app=vinicola o da Vinícola. */
+const current: MobileApp =
+  mobileApps.find((a) => a.id === new URLSearchParams(location.search).get('app')) ?? mobileApps[0]
 /** Esta página fica em app/, ao lado da pasta do app (o BASE_URL relativo não serve aqui). */
-const APP_SRC = '../pinhaltour/'
+const APP_SRC = current.pageSrc
 
 /** Altura em que o app é desenhado no computador (um celular de 390 × 844). */
 const APP_HEIGHT = 844
@@ -38,14 +41,14 @@ function DesktopApp() {
     <main className="app-page">
       <header className="app-top">
         <a href="../">← Portfólio</a>
-        <strong>PinhalTour</strong>
-        <a href={pinhalTour.repo} target="_blank" rel="noopener">Código ↗</a>
+        <strong>{current.name}</strong>
+        <a href={current.links[0].href} target="_blank" rel="noopener">Código ↗</a>
       </header>
       <div className="phone app-phone"
         style={{ width: APP_WIDTH * scale + 22, height: APP_HEIGHT * scale + 22 }}>
         {layers.map((i) => <span key={i} className="layer" style={{ ['--i' as string]: i }} />)}
         <div className="screen" style={{ ['--app-scale' as string]: scale, ['--app-h' as string]: `${APP_HEIGHT}px` }}>
-          <iframe className={ready ? 'app on' : 'app'} src={APP_SRC} title="App PinhalTour (versão web)"
+          <iframe className={ready ? 'app on' : 'app'} src={APP_SRC} title={`App ${current.name} (versão web)`}
             allow="camera; fullscreen"
             onLoad={(e) => { injectAppCss(e.currentTarget, appCss()); setTimeout(() => setReady(true), 500) }} />
           {ready && <StatusBar />}
@@ -53,6 +56,7 @@ function DesktopApp() {
       </div>
       <p className="app-hint">
         App real (React Native + Expo) rodando no seu navegador: clique e navegue. No celular, ele abre em tela cheia.
+        {current.hint && <><br />{current.hint}</>}
       </p>
     </main>
   )
@@ -89,13 +93,18 @@ function MobileApp() {
   }
 
   return (
-    <iframe ref={frame} className="app-full" src={APP_SRC} title="App PinhalTour (versão web)"
+    <iframe ref={frame} className="app-full" src={APP_SRC} title={`App ${current.name} (versão web)`}
       allow="camera; fullscreen" onLoad={onLoad} />
   )
 }
 
 function AppPage() {
   const [desktop] = useState(isDesktop)
+  useEffect(() => {
+    if (current === mobileApps[0]) return
+    document.title = `${current.name} · App do TCC (versão web)`
+    document.querySelector('meta[name="theme-color"][media]')?.setAttribute('content', '#7B1E3A')
+  }, [])
   useEffect(() => {
     document.body.classList.toggle('app-body-full', !desktop)
   }, [desktop])
