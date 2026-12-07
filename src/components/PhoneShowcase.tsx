@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { mobileApps } from '../data/content'
 import { APP_WIDTH, StatusBar, appCss, injectAppCss, isDesktop } from '../lib/appFrame'
 
 const layers = Array.from({ length: 11 }, (_, i) => i + 1)
+
+/** Duração da saída (texto some e a tela apaga) antes de trocar de app; igual à transição do CSS. */
+const SAIDA_MS = 320
 
 /** O app real só roda dentro do celular em telas grandes com mouse; no celular de verdade ficam as imagens. */
 const canRunApp = () =>
@@ -20,8 +23,12 @@ export function PhoneShowcase() {
   // off: só imagens · loading: iframe montado, ainda atrás das imagens · on: app visível
   const [app, setApp] = useState<'off' | 'loading' | 'on'>('off')
   const [showScreens, setShowScreens] = useState(false)
+  // troca de app em duas fases: 'saindo' (texto some e tela apaga), depois 'entrando'
+  const [fase, setFase] = useState<'parado' | 'saindo' | 'entrando'>('parado')
   const stageRef = useRef<HTMLDivElement>(null)
   const screenRef = useRef<HTMLDivElement>(null)
+  const switchRef = useRef<HTMLDivElement>(null)
+  const trocaRef = useRef<number>(0)
 
   const live = app === 'on' && !showScreens
 
@@ -81,11 +88,40 @@ export function PhoneShowcase() {
     setTimeout(() => setApp('on'), 700)
   }
 
+  // posiciona a pílula do seletor embaixo da opção escolhida (ela desliza pelo CSS)
+  const [alvo, setAlvo] = useState(0)
+  useLayoutEffect(() => {
+    const box = switchRef.current
+    if (!box) return
+    const place = () => {
+      const btn = box.querySelectorAll('button')[alvo]
+      if (!btn) return
+      box.style.setProperty('--x', `${btn.offsetLeft}px`)
+      box.style.setProperty('--w', `${btn.offsetWidth}px`)
+      box.classList.add('ready')
+    }
+    place()
+    document.fonts?.ready.then(place)
+    addEventListener('resize', place)
+    return () => removeEventListener('resize', place)
+  }, [alvo])
+
+  useEffect(() => () => clearTimeout(trocaRef.current), [])
+
   const pickApp = (i: number) => {
-    if (i === appIndex) return
-    setAppIndex(i)
-    setIndex(0)
-    setShowScreens(false)
+    if (i === alvo) return
+    setAlvo(i)
+    clearTimeout(trocaRef.current)
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const trocar = () => {
+      setAppIndex(i)
+      setIndex(0)
+      setShowScreens(false)
+      setFase(reduce ? 'parado' : 'entrando')
+    }
+    if (reduce) return trocar()
+    setFase('saindo')
+    trocaRef.current = window.setTimeout(trocar, SAIDA_MS)
   }
 
   return (
@@ -93,15 +129,18 @@ export function PhoneShowcase() {
       <div className="wrap">
         <div className="mobile">
           <div className="copy fx">
-            <div className="app-switch" role="tablist" aria-label="App no celular">
+            <div className="app-switch" role="tablist" aria-label="App no celular" ref={switchRef}>
+              <span className="thumb" aria-hidden="true" />
               {mobileApps.map((a, i) => (
-                <button key={a.id} type="button" role="tab" aria-selected={i === appIndex}
+                <button key={a.id} type="button" role="tab" aria-selected={i === alvo}
                   aria-controls="mobile-app" onClick={() => pickApp(i)}>
                   {a.name}
                 </button>
               ))}
             </div>
-            <div id="mobile-app" role="tabpanel" className="app-copy" key={current.id}>
+            <div id="mobile-app" role="tabpanel" key={current.id}
+              className={fase === 'parado' ? 'app-copy' : `app-copy ${fase}`}
+              onAnimationEnd={() => setFase((f) => (f === 'entrando' ? 'parado' : f))}>
               <span className="label">{current.kicker}</span>
               <h3>{current.name}</h3>
               <p className="desc">{current.desc}</p>
@@ -120,7 +159,7 @@ export function PhoneShowcase() {
             <div className="phone" role="group" aria-roledescription={live ? undefined : 'carrossel'}
               aria-label={live ? `App ${current.name} rodando no navegador` : `Telas do app ${current.name}`}>
               {layers.map((i) => <span key={i} className="layer" style={{ ['--i' as string]: i }} />)}
-              <div className="screen" ref={screenRef}>
+              <div className={fase === 'saindo' ? 'screen trocando' : 'screen'} ref={screenRef}>
                 {screens.map((s, i) => (
                   <img key={s.src} src={s.src} alt={s.caption} className={!live && i === index ? 'on' : undefined}
                     aria-hidden={live || i !== index} loading="lazy" />

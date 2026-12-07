@@ -1,5 +1,5 @@
 /* Portfólio Taynan. Layout: palco em tela cheia para a saudação (sticky + scroll), depois coluna de 1100px. Preto e branco com luz; tema segue o sistema e tem toggle. */
-:root{
+:root{--ease-soft:cubic-bezier(.22,.61,.36,1);
   --bg:#FAFAFA; --ink:#0A0A0A; --dim:#BDBDBD; --muted:#6B6B6B; --line:#E4E4E4; --panel:#FFFFFF;
   --glow:0,0,0; --ga:.55; --halo:0,0,0;
   --f-display:"Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -122,15 +122,29 @@ section.block > .wrap{padding-block:clamp(4rem, 10vw, 8rem)}
 .mobile h3{font-size:clamp(1.8rem, 4vw, 2.6rem);letter-spacing:-.03em}
 .mobile .desc{color:var(--muted);max-width:44ch}
 /* troca de app no celular */
-.app-switch{display:inline-flex;justify-self:start;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px}
-.app-switch button{font-family:var(--f-mono);font-size:.74rem;letter-spacing:.02em;padding:.45rem .95rem;border-radius:999px;border:0;background:transparent;color:var(--muted);cursor:pointer;transition:background .2s,color .2s}
+.app-switch{position:relative;display:inline-flex;justify-self:start;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px}
+/* "pílula" que desliza até a opção escolhida, em vez do fundo trocar de uma vez */
+.app-switch .thumb{position:absolute;top:3px;bottom:3px;left:0;width:var(--w,0);transform:translateX(var(--x,0));border-radius:999px;background:var(--ink);
+  transition:transform .55s var(--ease-soft), width .55s var(--ease-soft);pointer-events:none}
+.app-switch button{position:relative;z-index:1;font-family:var(--f-mono);font-size:.74rem;letter-spacing:.02em;padding:.45rem .95rem;border-radius:999px;border:0;background:transparent;color:var(--muted);cursor:pointer;transition:color .45s var(--ease-soft)}
 .app-switch button:hover{color:var(--ink)}
-.app-switch button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.app-switch button[aria-selected="true"]{color:var(--bg)}
+.app-switch:not(.ready) button[aria-selected="true"]{background:var(--ink)}
 .app-switch button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .app-hint-inline{font-size:.85rem;color:var(--muted);max-width:44ch;border-left:2px solid var(--line);padding-left:.8rem}
-.app-copy{display:grid;gap:1.2rem;animation:app-in .45s ease both}
-@keyframes app-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){ .app-copy{animation:none} }
+.app-copy{display:grid;gap:1.2rem;transition:opacity .32s var(--ease-soft), transform .32s var(--ease-soft), filter .32s var(--ease-soft)}
+.app-copy.saindo{opacity:0;transform:translateY(-6px);filter:blur(2px)}
+.app-copy.entrando{animation:app-in .6s var(--ease-soft) both}
+@keyframes app-in{from{opacity:0;transform:translateY(10px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+/* troca de app: a tela do celular apaga e acende de novo, sem pulo entre um app e outro */
+.screen::before{content:"";position:absolute;inset:0;z-index:3;background:#0b0b0b;opacity:0;pointer-events:none;transition:opacity .32s var(--ease-soft)}
+.screen.trocando::before{opacity:1}
+/* botões e links: cor, borda e um leve "afundar" ao clicar, sempre com transição */
+.btn,.links a,.link-btn,.theme,.tabs button,.pager button,.dots button,.app-switch button{
+  transition-property:color,background-color,border-color,box-shadow,transform,opacity;transition-duration:.35s;transition-timing-function:var(--ease-soft)}
+.btn:active,.links a:active,.theme:active,.tabs button:active,.pager button:active,.app-switch button:active{transform:scale(.96);transition-duration:.12s}
+.btn:hover{box-shadow:0 8px 24px -12px rgba(var(--glow),calc(.6 * var(--ga)))}
+@media (prefers-reduced-motion:reduce){ .app-copy.entrando{animation:none} .app-copy.saindo{filter:none;transform:none} }
 .phone-stage{perspective:1100px;justify-self:center;position:relative}
 .phone-stage::before{content:"";position:absolute;inset:-25%;background:radial-gradient(closest-side, rgba(var(--glow),calc(.13 * var(--ga))), transparent);pointer-events:none}
 .phone{position:relative;width:270px;max-width:100%;aspect-ratio:9/19;border-radius:46px;padding:11px;background:#111;transform-style:preserve-3d;
