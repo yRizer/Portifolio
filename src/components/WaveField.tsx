@@ -3,7 +3,9 @@ import { useEffect, useRef } from 'react'
 /**
  * Fundo interativo: uma camada fixa de fumaça, levada por um vento suave de ruído. O cursor (ou o
  * dedo) e a luz que cresce na apresentação inicial acendem a fumaça; a luz em si não aparece. O
- * movimento do mouse mexe só um pouco a fumaça. Os valores ficam em `window.fumaca` para testes.
+ * movimento do mouse mexe só um pouco a fumaça. A luz segue o cursor como uma gelatina (mola com
+ * um pouco de balanço, estica na direção do movimento e tem a borda ondulando) e cada clique solta
+ * uma onda de luz, como uma gota pingando na água. Os valores ficam em `window.fumaca` para testes.
  *
  * A fumaça é ruído (fBm) com distorção de domínio, calculado numa grade pequena (uma célula a
  * cada 10 a 12px) e esticado com desfoque pelo navegador. Roda a no máximo 30 quadros por segundo,
@@ -59,6 +61,23 @@ const smooth = (a: number, b: number, x: number) => {
 }
 
 export type FumacaTema = { fundo: number; luz: number }
+export type FumacaGelatina = {
+  rigidez: number
+  amortecimento: number
+  esticar: number
+  sensibilidade: number
+  borda: number
+  ondulacao: number
+}
+export type FumacaOnda = {
+  forca: number
+  velocidade: number
+  largura: number
+  duracao: number
+  aneis: number
+  espacamento: number
+  distorcao: number
+}
 export type FumacaConfig = {
   escuro: FumacaTema
   claro: FumacaTema
@@ -72,6 +91,10 @@ export type FumacaConfig = {
   vento: number
   mexida: number
   desfoque: number
+  gelatina: FumacaGelatina
+  onda: FumacaOnda
+  /** Solta uma onda no ponto (px da janela); sem argumentos, no centro da tela. */
+  pingar: (x?: number, y?: number) => void
   reset: () => void
 }
 
@@ -85,18 +108,38 @@ const DEFAULTS = {
   raio: 175, // raio da área iluminada pelo cursor (px): 350px de diâmetro
   cauda: 50, // até onde a luz fraca vai além do raio (px)
   apresentacao: 0.85, // força da luz que cresce na apresentação inicial (0 desliga)
-  seguir: 3, // velocidade com que a luz alcança o cursor (maior = mais rápido)
+  seguir: 3, // velocidade com que a luz acende e apaga (maior = mais rápido)
   densidadeMin: 0.42, // abaixo disso o ruído vira ar limpo
   densidadeMax: 0.85, // acima disso a fumaça é densa; aproximar os dois dá mais contraste/detalhe
   escala: 240, // tamanho das nuvens (px por unidade de ruído)
   vento: 1.5, // velocidade do vento
   mexida: 0.35, // quanto o movimento do mouse empurra a fumaça
   desfoque: 4, // desfoque do canvas (px)
+  // luz que segue o cursor como gelatina
+  gelatina: {
+    rigidez: 10, // força da mola que puxa a luz até o cursor (maior = alcança mais rápido)
+    amortecimento: 0.55, // 1 = chega sem balançar; menor = balança mais antes de parar
+    esticar: 0.4, // quanto a luz pode esticar na direção do movimento (0 desliga)
+    sensibilidade: 0.0012, // quanto a velocidade estica a luz (por px/s)
+    borda: 0.1, // quanto a borda da luz ondula (fração do raio; 0 = círculo perfeito)
+    ondulacao: 0.8, // velocidade da ondulação da borda
+  },
+  // onda de luz ao clicar, como uma gota pingando
+  onda: {
+    forca: 0.9, // brilho do anel (0 desliga o efeito)
+    velocidade: 420, // px por segundo que o anel abre
+    largura: 26, // espessura do anel (px)
+    duracao: 1.6, // segundos até a onda sumir
+    aneis: 3, // quantos anéis seguem o primeiro
+    espacamento: 0.22, // segundos entre um anel e o próximo
+    distorcao: 0.06, // quanto o anel empurra a fumaça (efeito de água)
+  },
 }
 
 function makeConfig(): FumacaConfig {
-  const c = structuredClone(DEFAULTS) as Omit<FumacaConfig, 'reset'>
+  const c = structuredClone(DEFAULTS) as Omit<FumacaConfig, 'reset' | 'pingar'>
   return Object.assign(c, {
+    pingar() {},
     reset() { Object.assign(this, structuredClone(DEFAULTS)) },
   })
 }
@@ -112,7 +155,7 @@ export function WaveField() {
     const cfg = makeConfig()
     const w = window as Window & { fumaca?: FumacaConfig }
     w.fumaca = cfg
-    console.info('%cFumaça do fundo: ajuste pelo console em window.fumaca (ex.: fumaca.claro.luz = 0.9; fumaca.reset())', 'color:#888')
+    console.info('%cFumaça do fundo: ajuste pelo console em window.fumaca (ex.: fumaca.claro.luz = 0.9; fumaca.gelatina.amortecimento = 0.3; fumaca.onda.forca = 1; fumaca.pingar(); fumaca.reset())', 'color:#888')
 
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
     const stage = document.getElementById('stage')
@@ -125,8 +168,11 @@ export function WaveField() {
     const t0 = performance.now()
     // luz do cursor: posição alvo e posição suavizada; "on" acende e apaga devagar
     const target = { x: innerWidth / 2, y: innerHeight * 0.4, on: 0 }
-    const light = { ...target }
+    const light = { ...target, vx: 0, vy: 0 }
     let last: { x: number; y: number } | null = null
+    // ondas de clique ainda visíveis (posição em px e instante em s)
+    let ripples: { x: number; y: number; t: number }[] = []
+    const ripplesLife = () => cfg.onda.duracao + Math.max(0, cfg.onda.aneis - 1) * cfg.onda.espacamento
 
     const readTheme = () => {
       const g = getComputedStyle(document.documentElement).getPropertyValue('--glow').trim() || '0,0,0'
@@ -171,10 +217,41 @@ export function WaveField() {
       const dt = Math.min(0.1, (now - lastFrame) / 1000 || 0)
       lastFrame = now
       const t = reduce.matches ? 0 : ((now - t0) / 1000) * cfg.vento
-      const k = 1 - Math.exp(-dt * cfg.seguir) // a luz segue o cursor devagar, sem trancos
-      light.x += (target.x - light.x) * k
-      light.y += (target.y - light.y) * k
-      light.on += (target.on - light.on) * (1 - Math.exp(-dt * 1.5))
+      // a luz segue o cursor numa mola amortecida: chega devagar e balança um pouco, como gelatina
+      const gel = cfg.gelatina
+      const kSpring = Math.max(0.1, gel.rigidez)
+      const damp = 2 * Math.max(0, gel.amortecimento) * Math.sqrt(kSpring)
+      for (let n = 0, steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps; n < steps; n++) {
+        light.vx += ((target.x - light.x) * kSpring - light.vx * damp) * h
+        light.vy += ((target.y - light.y) * kSpring - light.vy * damp) * h
+        light.x += light.vx * h
+        light.y += light.vy * h
+      }
+      light.on += (target.on - light.on) * (1 - Math.exp(-dt * Math.max(0.1, cfg.seguir) * 0.5))
+      // estica na direção da velocidade e afina no sentido contrário (o volume fica parecido)
+      const speed = Math.hypot(light.vx, light.vy)
+      const stretch = Math.min(Math.max(0, gel.esticar), speed * Math.max(0, gel.sensibilidade))
+      const ux = speed > 1e-3 ? light.vx / speed : 1, uy = speed > 1e-3 ? light.vy / speed : 0
+      const along = 1 / (1 + stretch), across = 1 + stretch * 0.5
+      const tSec = (now - t0) / 1000
+      const wob = reduce.matches ? 0 : Math.max(0, gel.borda), wobT = tSec * gel.ondulacao
+      // ondas de clique
+      const nowS = now / 1000
+      const life = ripplesLife()
+      if (ripples.length) ripples = ripples.filter((rp) => nowS - rp.t < life)
+      const onda = cfg.onda
+      const rings: { x: number; y: number; r: number; a: number }[] = []
+      if (onda.forca > 0 && !reduce.matches) {
+        for (const rp of ripples) {
+          for (let n = 0; n < Math.max(1, Math.round(onda.aneis)); n++) {
+            const age = nowS - rp.t - n * onda.espacamento
+            if (age <= 0 || age > onda.duracao) continue
+            const fade = (1 - smoother(age / onda.duracao)) * Math.min(1, age * 12) // nasce rápido, some devagar
+            rings.push({ x: rp.x / CELL, y: rp.y / CELL, r: (age * onda.velocidade) / CELL, a: fade * onda.forca * Math.pow(0.6, n) })
+          }
+        }
+      }
+      const ringW = Math.max(1, onda.largura / CELL)
       const stirFade = Math.exp(-dt / STIR_FADE)
       if (cfg.desfoque !== blur) { blur = cfg.desfoque; canvas!.style.filter = `blur(${blur}px)` }
 
@@ -202,9 +279,34 @@ export function WaveField() {
           // luz do cursor: área principal até o raio e uma luz fraca até raio + cauda, sem borda
           let glow = 0
           if (on > 0.002) {
-            const dx = i - lx, dy = j - ly
+            const ddx = i - lx, ddy = j - ly
+            // distância "gelatina": medida no eixo do movimento (esticado) e no transversal (afinado)
+            const pa = (ddx * ux + ddy * uy) * along, pc = (-ddx * uy + ddy * ux) * across
+            let dist = Math.sqrt(pa * pa + pc * pc)
+            if (dist < outer * 1.3) {
+              if (wob > 0 && dist > 0.5) {
+                // borda ondulando devagar: o raio varia com o ângulo e o tempo
+                const cosA = ddx / dist, sinA = ddy / dist
+                dist /= 1 + wob * (noise(cosA * 1.3 + wobT, sinA * 1.3 - wobT * 0.7) * 2 - 1)
+              }
+              if (dist < outer) glow = (0.82 * (1 - smoother(dist / inner)) + 0.18 * (1 - smoother(dist / outer))) * on
+            }
+          }
+          // ondas de clique: anéis de luz que abrem a partir do ponto e empurram a fumaça
+          let ox = 0, oy = 0
+          for (let n = 0; n < rings.length; n++) {
+            const rg = rings[n]
+            const dx = i - rg.x, dy = j - rg.y
             const dist = Math.sqrt(dx * dx + dy * dy)
-            if (dist < outer) glow = (0.82 * (1 - smoother(dist / inner)) + 0.18 * (1 - smoother(dist / outer))) * on
+            const d = (dist - rg.r) / ringW
+            if (d < -3 || d > 3) continue
+            const band = Math.exp(-d * d)
+            glow = 1 - (1 - glow) * (1 - band * rg.a)
+            if (dist > 0.01) {
+              const push = onda.distorcao * band * rg.a * d * -1
+              ox += (dx / dist) * push
+              oy += (dy / dist) * push
+            }
           }
           // luz da apresentação, somada como duas luzes (sem passar de 1)
           if (slp > 0) {
@@ -215,7 +317,7 @@ export function WaveField() {
           // longe de qualquer luz e sem fumaça de fundo não há o que desenhar: pula o ruído
           if (base <= 0 && glow < 0.002) { px[idx] = 0; continue }
 
-          const x = i * s + sx[idx], y = j * s + sy[idx]
+          const x = i * s + sx[idx] + ox, y = j * s + sy[idx] + oy
           // distorção de domínio: o ruído desloca o próprio ruído, o que dá o aspecto de fumaça
           const qx = fbm2(x + ax, y + ay)
           const qy = fbm2(x + 5.2 + bx, y + 1.3 + by)
@@ -232,10 +334,12 @@ export function WaveField() {
     const busy = () => {
       const tema = dark ? cfg.escuro : cfg.claro
       const moving = Math.abs(target.on - light.on) > 0.01 || Math.hypot(target.x - light.x, target.y - light.y) > 1
+        || Math.hypot(light.vx, light.vy) > 2 || ripples.length > 0
       if (reduce.matches) return moving
       // fumaça de fundo ou luz da apresentação na tela: a fumaça anda sempre
       if (tema.fundo > 0 || stageLight()) return true
       // sem nada aceso a tela fica vazia: o laço dorme até o mouse voltar
+      // (a borda ondulando da luz também precisa de quadros enquanto ela está acesa)
       return moving || light.on > 0.002
     }
 
@@ -271,8 +375,20 @@ export function WaveField() {
     }
     const leave = () => { target.on = 0; last = null; wake() }
 
+    /** Onda de luz no ponto do clique. */
+    const ping = (x: number, y: number) => {
+      if (reduce.matches || cfg.onda.forca <= 0) return
+      ripples.push({ x, y, t: performance.now() / 1000 })
+      if (ripples.length > 8) ripples.shift()
+      wake()
+    }
+    cfg.pingar = (x = innerWidth / 2, y = innerHeight / 2) => ping(x, y)
+
     const onPointerMove = (e: PointerEvent) => { if (e.pointerType === 'mouse') move(e.clientX, e.clientY) }
-    const onPointerDown = (e: PointerEvent) => { if (e.pointerType !== 'mouse') { last = null; move(e.clientX, e.clientY) } }
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') { last = null; move(e.clientX, e.clientY) }
+      if (e.button === 0) ping(e.clientX, e.clientY)
+    }
     const onTouchMove = (e: TouchEvent) => { const t = e.touches[0]; if (t) move(t.clientX, t.clientY) }
     const onVisible = () => { if (!document.hidden) wake() }
     const onTheme = () => { readTheme(); draw(performance.now()); wake() }
