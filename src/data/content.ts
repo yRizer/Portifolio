@@ -22,7 +22,27 @@ export const stack = [
 export const ahp = {
   url: 'https://arquivohistoricopinhalense.com.br',
   host: 'arquivohistoricopinhalense.com.br',
-  screenshot: img('ahp/inicio.webp'),
+  /** Telas reais do site, na ordem em que um pesquisador navega: do início até a leitura de um documento. */
+  screens: [
+    { tab: 'Início', path: '', src: img('ahp/inicio.webp'),
+      caption: 'Página inicial com o acervo organizado por categorias.',
+      alt: 'Página inicial do Arquivo Histórico Pinhalense, com logo, menu e texto de apresentação sobre fundo de documentos antigos' },
+    { tab: 'Jornais', path: '/consulta.php', src: img('ahp/jornais.webp'),
+      caption: 'Consulta de jornais com filtro por palavra-chave, editora e período: 3.071 edições.',
+      alt: 'Tela de consulta de jornais com campos de palavra-chave, editora, ano inicial e final, e cartões de edições da Gazeta do Pinhal de 1907' },
+    { tab: 'Livros da Câmara', path: '/consulta.php', src: img('ahp/livros-camara.webp'),
+      caption: 'Livros de atas da Câmara Municipal desde 1879, com 1.035 registros.',
+      alt: 'Tela de consulta dos Livros da Câmara com filtros e capas dos livros de atas de 1879 a 1895' },
+    { tab: 'Páginas', path: '/files.php', src: img('ahp/paginas.webp'),
+      caption: 'Cada documento abre página por página, com escolha de visualizador e download.',
+      alt: 'Página do Livro de Atas nº 1, com seletor de visualizador, botão de download e miniaturas das páginas manuscritas' },
+    { tab: 'Leitor', path: '/pdf/web/viewerAHP.php', src: img('ahp/manuscrito.webp'),
+      caption: 'Visualizador próprio para ler manuscritos com zoom, rotação e tela cheia.',
+      alt: 'Visualizador de documentos mostrando o termo de abertura manuscrito do Livro de Atas de 1879' },
+    { tab: 'Busca no texto', path: '/pdf/web/viewerAHP.php', src: img('ahp/busca-ocr.webp'),
+      caption: 'Busca dentro do jornal pelo texto extraído com OCR, com as ocorrências destacadas na página.',
+      alt: 'Visualizador com a Gazeta do Pinhal de 1907 e a palavra Pinhal destacada em 11 ocorrências pela busca no texto' },
+  ],
   figures: [
     { value: '5 mil+', label: 'documentos abertos ao público' },
     { value: 'Diário', label: 'acesso de alunos e pesquisadores' },
@@ -46,6 +66,15 @@ export const detector = {
 // Transcrição assistida: linhas reais do acervo, com o rascunho do modelo e a revisão humana salva na plataforma.
 // Cada linha é uma lista de trechos: texto igual nos dois, ou { ia, fix } onde a pessoa corrigiu.
 export type ReviewPart = string | { ia: string; fix: string }
+
+export const htrScreens = [
+  { src: img('htr/tela-revisao.webp'), w: 852, h: 948, url: 'HTR Transcriber · revisão',
+    caption: 'Tela de revisão: o documento com as linhas detectadas, a linha em foco e o raio-X de confiança de cada trecho lido pelo modelo.',
+    alt: 'Tela de revisão do HTR Transcriber com o documento original marcado em linhas, a linha recortada em foco, o raio-X de confiança colorido por trecho e o campo de transcrição definitiva' },
+  { src: img('htr/tela-documentos.webp'), w: 813, h: 720, url: 'HTR Transcriber · documentos',
+    caption: 'Seletor de documentos: 227 documentos, cada página com o progresso de linhas revisadas.',
+    alt: 'Seletor de documentos do HTR Transcriber aberto, com pastas de atas e inquéritos e barras de progresso das linhas revisadas por página' },
+]
 
 export const htr = {
   repos: {

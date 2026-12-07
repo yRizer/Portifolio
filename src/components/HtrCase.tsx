@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { htr, type ReviewPart } from '../data/content'
+import { htr, htrScreens, type ReviewPart } from '../data/content'
 
 /** Trechos da linha: no rascunho, os erros do modelo aparecem marcados; na revisão, a correção da pessoa. */
 function Line({ parts, reviewed }: { parts: ReviewPart[]; reviewed: boolean }) {
@@ -87,6 +87,23 @@ export function HtrCase() {
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="htr-shots">
+          <div className="head fx">
+            <span className="label">A plataforma de verdade</span>
+          </div>
+          {htrScreens.map((s) => (
+            <figure key={s.src} className="fx">
+              <a href={s.src} target="_blank" rel="noopener" aria-label={`Abrir em tamanho real: ${s.url}`}>
+                <div className="browser">
+                  <div className="bar"><i /><i /><i /><span className="url">{s.url}</span></div>
+                  <img className="shot" src={s.src} width={s.w} height={s.h} loading="lazy" alt={s.alt} />
+                </div>
+              </a>
+              <figcaption>{s.caption}</figcaption>
+            </figure>
+          ))}
         </div>
 
         <div className="htr-foot fx">
