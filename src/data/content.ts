@@ -117,7 +117,7 @@ export type Project = {
   title: string
   text: string
   tech: string
-  link?: { label: string; href: string }
+  links?: { label: string; href: string }[]
   half?: boolean
 }
 
@@ -128,7 +128,11 @@ export const projects: Project[] = [
     title: 'Plataforma de Transcrição Assistida',
     text: 'Modelo HTR baseado em TrOCR lê cada linha do manuscrito. Uma aplicação web mostra o documento com as linhas destacadas e o rascunho da IA, para a equipe só revisar. As correções voltam para o re-treino.',
     tech: 'React · Express · Python · TrOCR · Docker',
-    link: { label: 'Ver o case', href: '#transcricao' },
+    links: [
+      { label: 'Ver o case', href: '#transcricao' },
+      { label: 'Código da plataforma', href: htr.repos.site },
+      { label: 'Código do modelo', href: `${htr.repos.pipeline}/tree/main/services/transcription` },
+    ],
   },
   {
     kicker: 'IA · 2026',
@@ -136,6 +140,7 @@ export const projects: Project[] = [
     title: 'Busca Semântica em Acervos Históricos',
     text: 'Pesquisadores fazem perguntas em linguagem natural e recebem respostas embasadas nas atas e inquéritos transcritos, recuperados de um banco vetorial.',
     tech: 'Python · LangChain · LlamaIndex · banco vetorial · Docker',
+    links: [{ label: 'Código', href: `${htr.repos.pipeline}/tree/main/services/rag` }],
   },
   {
     kicker: 'Visão computacional · 2026',
@@ -143,13 +148,14 @@ export const projects: Project[] = [
     title: 'Detector de Linhas Manuscritas',
     text: 'Modelo YOLO treinado com mais de 150 mil linhas de manuscritos de 1600 a 1950 e ajustado com páginas do acervo. Recorta as linhas que a transcrição vai ler.',
     tech: 'Python · YOLO · Docker',
+    links: [{ label: 'Código', href: `${htr.repos.pipeline}/tree/main/services/line_detection` }],
   },
   {
     kicker: 'API · TCC',
     title: 'API da Vinícola',
     text: 'Back-end do TCC: itens com QR code e imagens, cadastro, login e reservas de visitas, com banco MySQL e Docker. O app que usa a API roda no celular mais abaixo.',
     tech: 'Node.js · Fastify · MySQL',
-    link: { label: 'Código', href: 'https://github.com/yRizer/TestesTccVinicola' },
+    links: [{ label: 'Código', href: 'https://github.com/yRizer/TestesTccVinicola' }],
     half: true,
   },
   {
@@ -157,7 +163,7 @@ export const projects: Project[] = [
     title: 'Cadastro e Login de Usuários',
     text: 'Teste técnico para vaga de back-end: autenticação, edição de perfil e upload de foto com limpeza dos arquivos antigos. Responsivo do desktop ao celular.',
     tech: 'PHP · MySQL · JavaScript',
-    link: { label: 'Código', href: 'https://github.com/yRizer/Sistema-Basico-de-Usuarios' },
+    links: [{ label: 'Código', href: 'https://github.com/yRizer/Sistema-Basico-de-Usuarios' }],
     half: true,
   },
 ]
