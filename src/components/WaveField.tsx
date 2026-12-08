@@ -4,9 +4,10 @@ import { useEffect, useRef } from 'react'
  * Fundo interativo: uma camada fixa de fumaça, levada por um vento suave de ruído. O cursor (ou o
  * dedo) e a luz que cresce na apresentação inicial acendem a fumaça; a luz em si não aparece. O
  * movimento do mouse mexe só um pouco a fumaça. A luz é uma bola de gelatina (soft body): o centro
- * segue o cursor numa mola e a borda é um anel de 24 pontos com molas próprias, que estica com a
- * velocidade, fica em forma de gota ao acelerar e balança ao parar. Cada clique solta uma onda de
- * luz, como uma gota pingando na água, e dá um tranco na bola. Os valores ficam em `window.fumaca` para testes.
+ * segue o cursor numa mola e a borda é um anel de 24 pontos com molas próprias, que amassa e fica
+ * em forma de gota quando arranca ou freia e balança ao parar, sem se alinhar à direção do
+ * movimento. Cada clique solta uma onda de luz, como uma gota pingando na água, e dá um tranco na
+ * bola. Os valores ficam em `window.fumaca` para testes.
  *
  * A fumaça é ruído (fBm) com distorção de domínio, calculado numa grade pequena (uma célula a
  * cada 10 a 12px) e esticado com desfoque pelo navegador. Roda a no máximo 30 quadros por segundo,
@@ -65,8 +66,7 @@ export type FumacaTema = { fundo: number; luz: number }
 export type FumacaGelatina = {
   rigidez: number
   amortecimento: number
-  esticar: number
-  sensibilidade: number
+  amassar: number
   elasticidade: number
   balanco: number
   inercia: number
@@ -123,11 +123,10 @@ const DEFAULTS = {
   gelatina: {
     rigidez: 10, // força da mola que puxa a luz até o cursor (maior = alcança mais rápido)
     amortecimento: 0.55, // 1 = chega sem balançar; menor = balança mais antes de parar
-    esticar: 0.45, // quanto a bola pode esticar na direção do movimento (0 desliga)
-    sensibilidade: 0.0012, // quanto a velocidade estica a bola (por px/s)
+    amassar: 6, // quanto a bola estica ao arrancar e amassa ao frear (tranco, no eixo do movimento)
     elasticidade: 2.4, // oscilações por segundo da borda (maior = gelatina mais firme)
     balanco: 0.18, // amortecimento da borda: 1 = volta sem balançar; menor = treme mais ao parar
-    inercia: 0.9, // quanto a aceleração amassa a frente e alonga a traseira (forma de gota)
+    inercia: 3, // quanto arrancar e frear deixam a bola em forma de gota
     coesao: 30, // quanto cada ponto da borda puxa os vizinhos (borda mais lisa)
     tranco: 2.5, // força com que o clique sacode a bola (0 desliga)
   },
@@ -183,6 +182,16 @@ export function WaveField() {
     const ringCos = Float32Array.from({ length: N }, (_, i) => Math.cos((i / N) * Math.PI * 2))
     const ringSin = Float32Array.from({ length: N }, (_, i) => Math.sin((i / N) * Math.PI * 2))
     let ringMoving = false
+    // arrancada e freada: a bola só leva "trancos" nesses dois momentos (direção fixa no instante
+    // do tranco); no meio do caminho nada a deforma, então ela nunca acompanha a direção
+    const run = { on: false, peak: 0, ux: 1, uy: 0 }
+    /** Tranco na borda: gota (frente/traseira) e estica (+) ou amassa (-) no eixo (ux, uy). */
+    const kick = (ux: number, uy: number, drop: number, stretch: number) => {
+      for (let i = 0; i < N; i++) {
+        const c = ringCos[i] * ux + ringSin[i] * uy
+        ringV[i] += drop * c + stretch * (2 * c * c - 1)
+      }
+    }
     let last: { x: number; y: number } | null = null
     // ondas de clique ainda visíveis (posição em px e instante em s)
     let ripples: { x: number; y: number; t: number }[] = []
@@ -238,7 +247,8 @@ export function WaveField() {
       const still = reduce.matches
       const wR = Math.PI * 2 * Math.max(0.2, gel.elasticidade), kR = wR * wR
       const cR = 2 * Math.max(0, gel.balanco) * wR
-      const kN = Math.max(0, gel.coesao), inert = Math.max(0, gel.inercia) / Math.max(20, cfg.raio)
+      const kN = Math.max(0, gel.coesao)
+      const drop = Math.max(0, gel.inercia), squash = Math.max(0, gel.amassar)
       let maxV = 0
       for (let n = 0, steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps; n < steps; n++) {
         const ax = (target.x - light.x) * kSpring - light.vx * damp
@@ -248,19 +258,27 @@ export function WaveField() {
         light.x += light.vx * h
         light.y += light.vy * h
         if (still) continue
-        // borda: cada ponto quer o raio de uma elipse esticada na direção da velocidade (mesma área
-        // do círculo); a aceleração empurra a frente para dentro e a traseira para fora (inércia)
-        const sp = Math.hypot(light.vx, light.vy)
-        const st = Math.min(Math.max(0, gel.esticar), sp * Math.max(0, gel.sensibilidade))
-        const ea = 1 + st, eb = 1 / ea
-        const ux = sp > 1e-3 ? light.vx / sp : 1, uy = sp > 1e-3 ? light.vy / sp : 0
+        // borda: cada ponto quer voltar ao círculo e só se deforma com os trancos de arrancar e frear
+        const vm = Math.hypot(light.vx, light.vy)
+        if (!run.on && vm > 220) {
+          // arrancou: a traseira fica para trás (gota) e ela estica no sentido do movimento
+          run.on = true; run.peak = vm; run.ux = light.vx / vm; run.uy = light.vy / vm
+          const f = Math.min(1, Math.hypot(target.x - light.x, target.y - light.y) / 250)
+          kick(run.ux, run.uy, -drop * f, squash * f)
+        } else if (run.on) {
+          if (vm > run.peak) { run.peak = vm; run.ux = light.vx / vm; run.uy = light.vy / vm }
+          if (vm < run.peak * 0.3) {
+            // freou: a frente continua indo (gota para frente) e ela amassa
+            run.on = false
+            const f = Math.min(1, run.peak / 1500)
+            kick(run.ux, run.uy, drop * f, -squash * f)
+          }
+        }
         maxV = 0
         for (let i = 0; i < N; i++) {
-          const c = ringCos[i] * ux + ringSin[i] * uy, sn = ringSin[i] * ux - ringCos[i] * uy
-          const want = 1 / Math.sqrt((c / ea) ** 2 + (sn / eb) ** 2)
           const r = ringR[i]
           const nb = ringR[i ? i - 1 : N - 1] + ringR[(i + 1) % N] - 2 * r
-          const acc = kR * (want - r) - cR * ringV[i] + kN * nb - inert * (ax * ringCos[i] + ay * ringSin[i])
+          const acc = kR * (1 - r) - cR * ringV[i] + kN * nb
           ringV[i] += acc * h
           maxV = Math.max(maxV, Math.abs(ringV[i]))
         }
