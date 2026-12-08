@@ -3,9 +3,10 @@ import { useEffect, useRef } from 'react'
 /**
  * Fundo interativo: uma camada fixa de fumaça, levada por um vento suave de ruído. O cursor (ou o
  * dedo) e a luz que cresce na apresentação inicial acendem a fumaça; a luz em si não aparece. O
- * movimento do mouse mexe só um pouco a fumaça. A luz segue o cursor como uma gelatina (mola com
- * um pouco de balanço, estica na direção do movimento e tem a borda ondulando) e cada clique solta
- * uma onda de luz, como uma gota pingando na água. Os valores ficam em `window.fumaca` para testes.
+ * movimento do mouse mexe só um pouco a fumaça. A luz é uma bola de gelatina (soft body): o centro
+ * segue o cursor numa mola e a borda é um anel de 24 pontos com molas próprias, que estica com a
+ * velocidade, fica em forma de gota ao acelerar e balança ao parar. Cada clique solta uma onda de
+ * luz, como uma gota pingando na água, e dá um tranco na bola. Os valores ficam em `window.fumaca` para testes.
  *
  * A fumaça é ruído (fBm) com distorção de domínio, calculado numa grade pequena (uma célula a
  * cada 10 a 12px) e esticado com desfoque pelo navegador. Roda a no máximo 30 quadros por segundo,
@@ -66,8 +67,11 @@ export type FumacaGelatina = {
   amortecimento: number
   esticar: number
   sensibilidade: number
-  borda: number
-  ondulacao: number
+  elasticidade: number
+  balanco: number
+  inercia: number
+  coesao: number
+  tranco: number
 }
 export type FumacaOnda = {
   forca: number
@@ -119,10 +123,13 @@ const DEFAULTS = {
   gelatina: {
     rigidez: 10, // força da mola que puxa a luz até o cursor (maior = alcança mais rápido)
     amortecimento: 0.55, // 1 = chega sem balançar; menor = balança mais antes de parar
-    esticar: 0.4, // quanto a luz pode esticar na direção do movimento (0 desliga)
-    sensibilidade: 0.0012, // quanto a velocidade estica a luz (por px/s)
-    borda: 0.1, // quanto a borda da luz ondula (fração do raio; 0 = círculo perfeito)
-    ondulacao: 0.8, // velocidade da ondulação da borda
+    esticar: 0.45, // quanto a bola pode esticar na direção do movimento (0 desliga)
+    sensibilidade: 0.0012, // quanto a velocidade estica a bola (por px/s)
+    elasticidade: 2.4, // oscilações por segundo da borda (maior = gelatina mais firme)
+    balanco: 0.18, // amortecimento da borda: 1 = volta sem balançar; menor = treme mais ao parar
+    inercia: 0.9, // quanto a aceleração amassa a frente e alonga a traseira (forma de gota)
+    coesao: 30, // quanto cada ponto da borda puxa os vizinhos (borda mais lisa)
+    tranco: 2.5, // força com que o clique sacode a bola (0 desliga)
   },
   // onda de luz ao clicar, como uma gota pingando
   onda: {
@@ -169,6 +176,13 @@ export function WaveField() {
     // luz do cursor: posição alvo e posição suavizada; "on" acende e apaga devagar
     const target = { x: innerWidth / 2, y: innerHeight * 0.4, on: 0 }
     const light = { ...target, vx: 0, vy: 0 }
+    // borda da bola: raio de cada ponto do anel (1 = raio normal) e a velocidade com que ele muda
+    const N = 24
+    const ringR = new Float32Array(N + 1).fill(1) // N+1: o último repete o primeiro na leitura
+    const ringV = new Float32Array(N)
+    const ringCos = Float32Array.from({ length: N }, (_, i) => Math.cos((i / N) * Math.PI * 2))
+    const ringSin = Float32Array.from({ length: N }, (_, i) => Math.sin((i / N) * Math.PI * 2))
+    let ringMoving = false
     let last: { x: number; y: number } | null = null
     // ondas de clique ainda visíveis (posição em px e instante em s)
     let ripples: { x: number; y: number; t: number }[] = []
@@ -217,24 +231,48 @@ export function WaveField() {
       const dt = Math.min(0.1, (now - lastFrame) / 1000 || 0)
       lastFrame = now
       const t = reduce.matches ? 0 : ((now - t0) / 1000) * cfg.vento
-      // a luz segue o cursor numa mola amortecida: chega devagar e balança um pouco, como gelatina
+      // o centro da bola segue o cursor numa mola amortecida: chega devagar e balança um pouco
       const gel = cfg.gelatina
       const kSpring = Math.max(0.1, gel.rigidez)
       const damp = 2 * Math.max(0, gel.amortecimento) * Math.sqrt(kSpring)
+      const still = reduce.matches
+      const wR = Math.PI * 2 * Math.max(0.2, gel.elasticidade), kR = wR * wR
+      const cR = 2 * Math.max(0, gel.balanco) * wR
+      const kN = Math.max(0, gel.coesao), inert = Math.max(0, gel.inercia) / Math.max(20, cfg.raio)
+      let maxV = 0
       for (let n = 0, steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps; n < steps; n++) {
-        light.vx += ((target.x - light.x) * kSpring - light.vx * damp) * h
-        light.vy += ((target.y - light.y) * kSpring - light.vy * damp) * h
+        const ax = (target.x - light.x) * kSpring - light.vx * damp
+        const ay = (target.y - light.y) * kSpring - light.vy * damp
+        light.vx += ax * h
+        light.vy += ay * h
         light.x += light.vx * h
         light.y += light.vy * h
+        if (still) continue
+        // borda: cada ponto quer o raio de uma elipse esticada na direção da velocidade (mesma área
+        // do círculo); a aceleração empurra a frente para dentro e a traseira para fora (inércia)
+        const sp = Math.hypot(light.vx, light.vy)
+        const st = Math.min(Math.max(0, gel.esticar), sp * Math.max(0, gel.sensibilidade))
+        const ea = 1 + st, eb = 1 / ea
+        const ux = sp > 1e-3 ? light.vx / sp : 1, uy = sp > 1e-3 ? light.vy / sp : 0
+        maxV = 0
+        for (let i = 0; i < N; i++) {
+          const c = ringCos[i] * ux + ringSin[i] * uy, sn = ringSin[i] * ux - ringCos[i] * uy
+          const want = 1 / Math.sqrt((c / ea) ** 2 + (sn / eb) ** 2)
+          const r = ringR[i]
+          const nb = ringR[i ? i - 1 : N - 1] + ringR[(i + 1) % N] - 2 * r
+          const acc = kR * (want - r) - cR * ringV[i] + kN * nb - inert * (ax * ringCos[i] + ay * ringSin[i])
+          ringV[i] += acc * h
+          maxV = Math.max(maxV, Math.abs(ringV[i]))
+        }
+        for (let i = 0; i < N; i++) ringR[i] = Math.min(1.8, Math.max(0.45, ringR[i] + ringV[i] * h))
       }
+      if (still) { ringR.fill(1); ringV.fill(0) }
+      ringR[N] = ringR[0]
+      ringMoving = maxV > 0.01 || Math.hypot(light.vx, light.vy) > 2
+      let ringMax = 0
+      for (let i = 0; i < N; i++) ringMax = Math.max(ringMax, ringR[i])
       light.on += (target.on - light.on) * (1 - Math.exp(-dt * Math.max(0.1, cfg.seguir) * 0.5))
-      // estica na direção da velocidade e afina no sentido contrário (o volume fica parecido)
-      const speed = Math.hypot(light.vx, light.vy)
-      const stretch = Math.min(Math.max(0, gel.esticar), speed * Math.max(0, gel.sensibilidade))
-      const ux = speed > 1e-3 ? light.vx / speed : 1, uy = speed > 1e-3 ? light.vy / speed : 0
-      const along = 1 / (1 + stretch), across = 1 + stretch * 0.5
-      const tSec = (now - t0) / 1000
-      const wob = reduce.matches ? 0 : Math.max(0, gel.borda), wobT = tSec * gel.ondulacao
+      const toIdx = N / (Math.PI * 2)
       // ondas de clique
       const nowS = now / 1000
       const life = ripplesLife()
@@ -280,14 +318,14 @@ export function WaveField() {
           let glow = 0
           if (on > 0.002) {
             const ddx = i - lx, ddy = j - ly
-            // distância "gelatina": medida no eixo do movimento (esticado) e no transversal (afinado)
-            const pa = (ddx * ux + ddy * uy) * along, pc = (-ddx * uy + ddy * ux) * across
-            let dist = Math.sqrt(pa * pa + pc * pc)
-            if (dist < outer * 1.3) {
-              if (wob > 0 && dist > 0.5) {
-                // borda ondulando devagar: o raio varia com o ângulo e o tempo
-                const cosA = ddx / dist, sinA = ddy / dist
-                dist /= 1 + wob * (noise(cosA * 1.3 + wobT, sinA * 1.3 - wobT * 0.7) * 2 - 1)
+            let dist = Math.sqrt(ddx * ddx + ddy * ddy)
+            if (dist < outer * ringMax) {
+              if (dist > 0.5) {
+                // forma da bola: o raio naquele ângulo, interpolado entre os dois pontos do anel
+                let f = Math.atan2(ddy, ddx) * toIdx
+                if (f < 0) f += N
+                const k = f | 0, fr = f - k
+                dist /= ringR[k] + (ringR[k + 1] - ringR[k]) * fr
               }
               if (dist < outer) glow = (0.82 * (1 - smoother(dist / inner)) + 0.18 * (1 - smoother(dist / outer))) * on
             }
@@ -334,13 +372,12 @@ export function WaveField() {
     const busy = () => {
       const tema = dark ? cfg.escuro : cfg.claro
       const moving = Math.abs(target.on - light.on) > 0.01 || Math.hypot(target.x - light.x, target.y - light.y) > 1
-        || Math.hypot(light.vx, light.vy) > 2 || ripples.length > 0
+        || ringMoving || ripples.length > 0
       if (reduce.matches) return moving
       // fumaça de fundo ou luz da apresentação na tela: a fumaça anda sempre
       if (tema.fundo > 0 || stageLight()) return true
-      // sem nada aceso a tela fica vazia: o laço dorme até o mouse voltar
-      // (a borda ondulando da luz também precisa de quadros enquanto ela está acesa)
-      return moving || light.on > 0.002
+      // sem nada aceso, ou com a bola parada, o laço dorme até o mouse voltar
+      return moving
     }
 
     const loop = (now: number) => {
@@ -379,6 +416,11 @@ export function WaveField() {
     const ping = (x: number, y: number) => {
       if (reduce.matches || cfg.onda.forca <= 0) return
       ripples.push({ x, y, t: performance.now() / 1000 })
+      // tranco na bola: amassa e alonga a borda (modo de 2 lobos), que volta tremendo
+      const tr = cfg.gelatina.tranco
+      if (tr > 0 && Math.hypot(x - light.x, y - light.y) < (cfg.raio + cfg.cauda) * 1.5) {
+        for (let i = 0; i < N; i++) ringV[i] += tr * (ringCos[i] * ringCos[i] - ringSin[i] * ringSin[i]) - tr * 0.4
+      }
       if (ripples.length > 8) ripples.shift()
       wake()
     }
