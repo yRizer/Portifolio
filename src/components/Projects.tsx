@@ -18,11 +18,11 @@ export function Projects() {
               <h3>{p.title}</h3>
               <p>{p.text}</p>
               <span className="tech">{p.tech}</span>
-              {p.link && (
+              {p.links && (
                 <div className="links">
-                  {p.link.href.startsWith('#')
-                    ? <a href={p.link.href}>{p.link.label} ↓</a>
-                    : <a href={p.link.href} target="_blank" rel="noopener">{p.link.label} ↗</a>}
+                  {p.links.map((l) => l.href.startsWith('#')
+                    ? <a key={l.href} href={l.href}>{l.label} ↓</a>
+                    : <a key={l.href} href={l.href} target="_blank" rel="noopener">{l.label} ↗</a>)}
                 </div>
               )}
             </article>
